@@ -1,0 +1,47 @@
+# בונה את תוכנת התזכורות ל-Windows (קובץ התקנה) ומפרסם אותה בעמוד ההורדות של המאגר.
+name: Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npx electron-builder --win --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tizkorot-windows
+          path: desktop/dist/tizkorot-setup.exe
+      - name: Publish download
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows >/dev/null 2>&1 || gh release create windows --title "תזכורות ל-Windows" --notes "קובץ ההתקנה של תוכנת התזכורות למחשב Windows. מורידים את tizkorot-setup.exe ופותחים אותו."
+          gh release upload windows dist/tizkorot-setup.exe --clobber
