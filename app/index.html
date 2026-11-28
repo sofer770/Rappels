@@ -38,13 +38,17 @@
   a.tel { white-space: nowrap; direction: ltr; unicode-bidi: isolate; display: inline-block; color: var(--accent); }
   .credit { text-align: center; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.7; }
   html:not(.ios) .only-ios, html.ios .only-android { display: none; }
+  html:not(.win) .only-win, html.win .hero .only-android, html.win .card.only-android { display: none; }
 </style>
 <script>
   // באייפון מציגים הוראות התקנה לאייפון במקום קובץ האנדרואיד
   if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios');
+  // במחשב Windows מציגים קודם את התוכנה למחשב
+  else if (/Windows/i.test(navigator.userAgent)) document.documentElement.classList.add('win');
   document.addEventListener('click', function (e) {
     if (e.target.id === 'show-ios') { e.preventDefault(); document.documentElement.classList.add('ios'); scrollTo(0, 0); }
-    if (e.target.id === 'show-android') { e.preventDefault(); document.documentElement.classList.remove('ios'); scrollTo(0, 0); }
+    if (e.target.id === 'show-android') { e.preventDefault(); document.documentElement.classList.remove('ios', 'win'); scrollTo(0, 0); }
+    if (e.target.id === 'show-win') { e.preventDefault(); document.documentElement.classList.remove('ios'); document.documentElement.classList.add('win'); scrollTo(0, 0); }
   });
 </script>
 </head>
@@ -57,6 +61,10 @@
     <div class="only-android">
       <a class="dl" href="https://github.com/sofer770/Rappels/releases/download/android/tizkorot.apk">⬇ הורדה לאנדרואיד</a>
       <p class="note">קובץ התקנה (APK) · כ-8 MB</p>
+    </div>
+    <div class="only-win">
+      <a class="dl" href="https://github.com/sofer770/Rappels/releases/download/windows/tizkorot-setup.exe">⬇ הורדה למחשב Windows</a>
+      <p class="note">תוכנה שרצה ברקע ומקפיצה חלון גדול בזמן, גם כשהכל סגור</p>
     </div>
     <div class="only-ios">
       <a class="dl" href="../">🍎 פתיחה באייפון</a>
@@ -86,6 +94,16 @@
     </ol>
   </div>
 
+  <div class="card only-win">
+    <h2>התקנה במחשב Windows</h2>
+    <ol>
+      <li>לוחצים על <b>הורדה למחשב Windows</b> ופותחים את הקובץ שירד.</li>
+      <li>אם מופיע חלון כחול "Windows הגן על המחשב שלך": לוחצים <b>מידע נוסף</b> ← <b>הפעל בכל זאת</b>. האזהרה מופיעה כי התוכנה חדשה ועדיין לא מוכרת ל-Microsoft. את התוכנה פיתח <b>יאיר גלעדי</b>, ולשאלות אפשר לפנות אליו: <a class="tel" href="tel:0542135831">054-2135831</a>.</li>
+      <li>התוכנה נפתחת לבד. כדי לראות את התזכורות מהטלפון: בהגדרות ← <b>סנכרון בין מכשירים</b> ← מחברים עם קוד.</li>
+      <li>זהו. גם כשסוגרים את החלון התוכנה ממשיכה לרוץ ברקע (סמל הפעמון ליד השעון), נפתחת לבד עם הדלקת המחשב, ומקפיצה חלון גדול עם צליל בזמן התזכורת.</li>
+    </ol>
+  </div>
+
   <div class="card">
     <h2>מה יש באפליקציה</h2>
     <ul class="feat">
@@ -98,7 +116,8 @@
     </ul>
   </div>
 
-  <p class="alt only-android">באייפון? <a href="#" id="show-ios">הוראות לאייפון</a> · במחשב? <a href="../">פתחו את גרסת האתר</a></p>
+  <p class="alt only-android">באייפון? <a href="#" id="show-ios">הוראות לאייפון</a> · במחשב? <a href="#" id="show-win">תוכנה ל-Windows</a></p>
+  <p class="alt only-win">בטלפון? <a href="#" id="show-android">הורדת האפליקציה לאנדרואיד</a> · <a href="../">גרסת האתר</a></p>
   <p class="alt only-ios">באנדרואיד? <a href="#" id="show-android">הורדת האפליקציה לאנדרואיד</a></p>
   <footer class="credit">
     <div>נוצר ע"י <b>יאיר גלעדי</b></div>

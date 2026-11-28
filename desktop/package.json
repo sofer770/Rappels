@@ -1,0 +1,36 @@
+{
+  "name": "tizkorot-desktop",
+  "productName": "Tizkorot",
+  "version": "1.0.0",
+  "description": "תזכורות - תוכנה למחשב Windows",
+  "author": "יאיר גלעדי - המרכז לבריאות טבעית",
+  "homepage": "https://el-habriut.co.il",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "il.co.elhabriut.tizkorot",
+    "productName": "Tizkorot",
+    "files": ["main.js", "preload.js", "icon.png"],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png",
+      "artifactName": "tizkorot-setup.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "תזכורות",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true
+    }
+  }
+}

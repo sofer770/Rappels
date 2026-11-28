@@ -3,6 +3,7 @@
   'use strict';
   var S = window.Sched, DB = window.Store, SND = window.Sounds, H = window.Heb;
   var NAT = window.TZNative || null; // באפליקציית האנדרואיד: התראות מקומיות בטלפון
+  var DESK = window.TZDesktop || null; // בתוכנת Windows: התוכנה רצה תמיד ברקע ומקפיצה את החלון הגדול בעצמה
   var MIN = 60000, DAY = 86400000;
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
@@ -646,7 +647,7 @@
   function fire(j) {
     var key = j.rid + ':' + j.t;
     if (fired[key]) return; fired[key] = 1;
-    if (document.visibilityState === 'visible') return showAlarm(j);
+    if (document.visibilityState === 'visible' || DESK) return showAlarm(j);
     if (!NAT && !pushActive && typeof Notification !== 'undefined' && Notification.permission === 'granted' && navigator.serviceWorker) {
       navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(j.title, { body: j.body, icon: 'icon-192.png', badge: 'badge.png', dir: 'rtl', lang: 'he', tag: 'r-' + j.rid, renotify: true, requireInteraction: true, data: j, actions: [{ action: 'done', title: '✓ בוצע' }, { action: 'snooze', title: '💤 עוד 10 דק\'' }] }); });
     }
@@ -708,11 +709,12 @@
 
   // ---------- התראות דחיפה (גם כשהאפליקציה סגורה) ----------
   function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-  function standalone() { return !!NAT || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  function standalone() { return !!NAT || !!DESK || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
   function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function b64ToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); var bin = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(bin, function (c) { return c.charCodeAt(0); }); }
   async function pushState() {
     if (NAT) { var np = await NAT.perm(); return np === 'granted' ? 'on' : np === 'denied' ? 'denied' : 'off'; }
+    if (DESK) return 'on';
     if (!pushSupported()) return isIOS() && !standalone() ? 'ios-install' : 'unsupported';
     if (Notification.permission === 'denied') return 'denied';
     var dev = await DB.meta('device');
@@ -915,7 +917,7 @@
   }
   async function openSettings() {
     var st = state.settings, ps = await pushState(), dev = await DB.meta('device');
-    var pushTxt = { on: NAT ? '✅ פעילות. התזכורות מתוזמנות בטלפון עצמו ויקפצו גם כשהאפליקציה סגורה, גם בלי אינטרנט.' : '✅ פעילות. התזכורות יקפצו גם כשהאפליקציה סגורה.', off: 'כבויות.', denied: '⛔ חסומות בדפדפן. צריך לאשר בהגדרות האתר (סמל המנעול ליד הכתובת).', 'ios-install': 'באייפון צריך קודם להתקין את האפליקציה למסך הבית.', unsupported: 'הדפדפן הזה לא תומך בהתראות.', 'no-server': '⚠️ פעילות רק כשהאפליקציה פתוחה (שרת ההתראות לא זמין).' }[ps];
+    var pushTxt = { on: NAT ? '✅ פעילות. התזכורות מתוזמנות בטלפון עצמו ויקפצו גם כשהאפליקציה סגורה, גם בלי אינטרנט.' : DESK ? '✅ הכל מוכן. התוכנה רצה ברקע (סמל הפעמון ליד השעון) ותקפיץ חלון גדול בזמן, גם כשסוגרים את החלון.' : '✅ פעילות. התזכורות יקפצו גם כשהאפליקציה סגורה.', off: 'כבויות.', denied: '⛔ חסומות בדפדפן. צריך לאשר בהגדרות האתר (סמל המנעול ליד הכתובת).', 'ios-install': 'באייפון צריך קודם להתקין את האפליקציה למסך הבית.', unsupported: 'הדפדפן הזה לא תומך בהתראות.', 'no-server': '⚠️ פעילות רק כשהאפליקציה פתוחה (שרת ההתראות לא זמין).' }[ps];
     var h = '<h2><span class="grow">' + ic('gear') + ' הגדרות</span><button class="icon-btn" data-x="close">' + ic('x') + '</button></h2>';
     var ready = ps === 'on', missing = 0;
     if (NAT) { try { missing = (await setupSteps()).filter(function (x) { return !x.ok; }).length; } catch (e) {} ready = ready && !missing; }
@@ -1002,6 +1004,11 @@
   }
   async function testPush(delay) {
     try {
+      if (DESK) {
+        setTimeout(function () { showAlarm({ rid: 'test', t: Date.now(), title: 'בדיקת התראה ✓', body: '', kind: 'test' }); }, (delay || 0) * 1000);
+        if (delay) toast('בעוד 30 שניות יקפוץ חלון בדיקה. אפשר לסגור את החלון עכשיו (התוכנה ממשיכה לרוץ ברקע).');
+        return;
+      }
       if (NAT) {
         if ((await NAT.perm()) !== 'granted') { var okn = await enablePush(true); if (!okn) return; }
         await NAT.test(delay);
