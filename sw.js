@@ -88,7 +88,7 @@ self.addEventListener('notificationclick', function (e) {
       return;
     }
     var list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    var target = self.registration.scope + '?open=' + encodeURIComponent(data.rid || '') + '&occ=' + (data.occ || '');
+    var target = self.registration.scope + '?open=' + encodeURIComponent(data.rid || '') + '&occ=' + (data.occ || data.t || '');
     for (var i = 0; i < list.length; i++) {
       if ('focus' in list[i]) { list[i].postMessage({ type: 'open', data: data }); return list[i].focus(); }
     }

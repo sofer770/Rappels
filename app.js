@@ -1218,7 +1218,7 @@
         var m = e.data || {};
         if (m.type === 'push' && m.data) { var key = m.data.rid + ':' + m.data.t; if (!fired[key] && document.visibilityState === 'visible') { fired[key] = 1; showAlarm(m.data); } }
         if (m.type === 'changed') DB.all().then(function (l) { state.list = l; rebuildJobs(); render(); });
-        if (m.type === 'open' && m.data) { var r = findR(m.data.rid); if (r && !alarmOpen) openEditor(r); }
+        if (m.type === 'open' && m.data) { var r = findR(m.data.rid); if (r && !alarmOpen) { var oc = +m.data.occ || +m.data.t || Date.now(); showAlarm({ rid: r.id, t: +m.data.t || Date.now(), occ: oc, title: S.titleFor(r, oc), kind: 'main' }); } }
       });
     }
     if (NAT) NAT.onAction(function (a) {
@@ -1232,7 +1232,7 @@
     refreshBanner();
     if (NAT) setTimeout(function () { if (!locked) openSetup(true); }, 900);
     var q = new URLSearchParams(location.search);
-    if (q.get('open')) { var r0 = findR(q.get('open')); if (r0) { var st0 = S.status(r0, Date.now()); if (st0.state === 'overdue' || st0.state === 'snoozed') showAlarm({ rid: r0.id, t: Date.now(), occ: st0.at, title: S.titleFor(r0, st0.at), kind: 'main' }); else openEditor(r0); } history.replaceState(null, '', location.pathname); }
+    if (q.get('open')) { var r0 = findR(q.get('open')); if (r0) { var st0 = S.status(r0, Date.now()); if (+q.get('occ')) { st0 = { state: 'overdue', at: +q.get('occ') }; fired[r0.id + ':' + st0.at] = 1; } if (st0.state === 'overdue' || st0.state === 'snoozed') showAlarm({ rid: r0.id, t: Date.now(), occ: st0.at, title: S.titleFor(r0, st0.at), kind: 'main' }); else openEditor(r0); } history.replaceState(null, '', location.pathname); }
     if (q.get('new')) { openEditor(null, q.get('new') === 'birthday' ? { type: 'birthday' } : null); history.replaceState(null, '', location.pathname); }
     if (q.get('tab')) { setTab(q.get('tab')); history.replaceState(null, '', location.pathname); }
     // תזכורות שהגיע זמנן בזמן שהאפליקציה הייתה סגורה
