@@ -14,7 +14,7 @@
     var os = /android/i.test(ua) ? 'android' : /iphone|ipod/i.test(ua) || ipad ? 'ios' : /windows/i.test(ua) ? 'windows' : /cros/i.test(ua) ? 'chromeos' : /mac os x|macintosh/i.test(ua) ? 'mac' : /linux/i.test(ua) ? 'linux' : 'other';
     var br = native ? 'app' : g.TZDesktop ? 'app' : /SamsungBrowser/i.test(ua) ? 'samsung' : /MiuiBrowser|XiaoMi/i.test(ua) ? 'xiaomi' : /Edg\//i.test(ua) ? 'edge' : /OPR\/|Opera/i.test(ua) ? 'opera' : /Firefox|FxiOS/i.test(ua) ? 'firefox' : /CriOS|Chrome/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
     var dev = ipad || /tablet/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) ? 'tablet' : /mobi|iphone|ipod/i.test(ua) ? 'phone' : 'computer';
-    var page = /\/app(\/|$)/.test(location.pathname) ? 'download' : 'app';
+    var page = /\/app(\/|$)/.test(location.pathname) ? 'download' : /\/stats(\/|$)/.test(location.pathname) ? 'stats' : 'app';
 
     var vid = null;
     try {
@@ -26,7 +26,9 @@
       }
     } catch (e) { vid = null; }
 
+    function excluded() { try { return !!localStorage.getItem('tz-notrack'); } catch (e) { return false; } }
     function send(ev, x) {
+      if (excluded() && ev !== 'optout') return;
       try {
         var body = JSON.stringify({ ev: ev, page: page, kind: kind, os: os, br: br, dev: dev, x: x || '', vid: vid });
         // text/plain כדי שהבקשה תצא בלי בדיקה מקדימה (preflight) גם לשרת בכתובת אחרת
@@ -41,6 +43,15 @@
       send(ev, x);
     }
 
+    // מכשיר של בעל האפליקציה: לא נספר בסטטיסטיקה (מסמנים בהגדרות > מתקדם, או בעמוד הסטטיסטיקה)
+    g.TZTrack = {
+      excluded: excluded,
+      setExcluded: function (on) {
+        try { if (on) localStorage.setItem('tz-notrack', '1'); else localStorage.removeItem('tz-notrack'); } catch (e) {}
+        send(on ? 'optout' : 'optin');
+      }
+    };
+    if (page === 'stats') return; // עמוד הסטטיסטיקה עצמו לא נספר
     send('visit');
     // התקנה: פעם אחת לכל מכשיר ולכל סוג (אפליקציית אנדרואיד, תוכנת Windows, אפליקציה מהדפדפן)
     if (kind !== 'web') once('tz-inst-' + kind, 'install', kind);

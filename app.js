@@ -951,7 +951,9 @@
       (dev && dev.lastSync ? '<p class="small">' + (NAT ? 'תזמון אחרון בטלפון: ' : 'סנכרון אחרון עם השרת: ') + esc(whenLabel(dev.lastSync)) + ' · ' + (dev.lastJobs || 0) + ' התראות מתוזמנות</p>' : '') +
       '<div class="row" style="flex-wrap:wrap"><button class="btn" data-s="test30">בדיקה בעוד 30 שניות</button>' + (NAT ? '<button class="btn" data-s="setup">הגדרה מהירה</button><button class="btn" data-s="exact">שעון מדויק</button><button class="btn" data-s="autostart">הפעלה אוטומטית</button>' : '') + '</div>' +
       '<p class="small">בבדיקה בעוד 30 שניות אפשר לסגור את האפליקציה ולראות שההתראה קופצת.' + (NAT ? ' בשיאומי צריך להדליק "הפעלה אוטומטית" לתזכורות.' : ' כדי שתזכורת תקפוץ כשהאפליקציה סגורה צריך אינטרנט והתראות מאושרות. במחשב הדפדפן צריך לרוץ ברקע.') + '</p>' +
-      '<p class="small" id="diag" style="direction:rtl">בודק מצב...</p><button class="btn danger" data-s="reset">מחיקת כל הנתונים</button></details>';
+      '<p class="small" id="diag" style="direction:rtl">בודק מצב...</p>' +
+      (window.TZTrack ? '<label class="row small" style="gap:8px;margin:8px 0"><input type="checkbox" id="notrack"' + (TZTrack.excluded() ? ' checked' : '') + '> לא לספור את המכשיר הזה בסטטיסטיקת השימוש</label>' : '') +
+      '<button class="btn danger" data-s="reset">מחיקת כל הנתונים</button></details>';
     var s = openSheet(h);
     diagnostics().then(function (t) { var d = $('#diag', s); if (d) d.textContent = t; });
     s.addEventListener('click', async function (e) {
@@ -960,6 +962,7 @@
       if (snd) { SND.unlock(); st.sound = snd.dataset.snd; SND.stop(); SND.play(st.sound, st.volume); $$('.snd', s).forEach(function (b) { b.classList.toggle('on', b === snd); }); if ($('#snd-cur', s)) $('#snd-cur', s).textContent = SND.name(st.sound); saveSettings(); changed(); return; }
       var th = e.target.closest('button[data-theme]'); if (th) { st.theme = th.dataset.theme; applyTheme(); saveSettings(); $$('[data-theme]', s).forEach(function (b) { b.classList.toggle('on', b === th); }); return; }
       var ac = e.target.closest('button[data-acc]'); if (ac) { st.accent = ac.dataset.acc; applyTheme(); saveSettings(); $$('[data-acc]', s).forEach(function (b) { b.classList.toggle('on', b === ac); }); return; }
+      if (e.target.id === 'notrack' && window.TZTrack) { TZTrack.setExcluded(e.target.checked); toast(e.target.checked ? 'המכשיר הזה לא ייספר בסטטיסטיקה' : 'המכשיר הזה ייספר שוב'); return; }
       var b = e.target.closest('[data-s]'); if (!b) return;
       var a = b.dataset.s;
       if (a === 'enable') { await enablePush(); closeSheet(); openSettings(); }
