@@ -184,19 +184,19 @@ export class Hub {
         return json({ ok: true });
       }
       if (path === 'stats' || path === 'stats/password' || path === 'stats/reset') {
-        const st = await checkPw(this, body.pw);
+        const st = await checkPw(this, body.pw, body.user);
         if (st === 'busy') return json({ error: 'busy' }, 429);
         if (st === 'setup') {
           // בפעם הראשונה: מי שנכנס לעמוד בוחר את הסיסמה
           if (path !== 'stats/password') return json({ setup: true });
-          if (!(await setPw(this, body.newPw))) return json({ error: 'short' }, 400);
+          if (!(await setPw(this, body.newPw, body.newUser))) return json({ error: 'short' }, 400);
           return json({ ok: true, data: report(this.sql) });
         }
         if (st !== 'ok') return json({ error: 'wrong' }, 403);
         if (path === 'stats/reset') resetStats(this.sql);
         if (path === 'stats/password') {
           if (this.env && this.env.STATS_PASSWORD) return json({ error: 'env' }, 400);
-          if (!(await setPw(this, body.newPw))) return json({ error: 'short' }, 400);
+          if (!(await setPw(this, body.newPw, body.newUser))) return json({ error: 'short' }, 400);
         }
         return json({ ok: true, data: report(this.sql) });
       }

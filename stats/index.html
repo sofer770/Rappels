@@ -31,7 +31,7 @@
   .login img { width: 84px; height: 84px; border-radius: 20px; }
   .login h1 { margin: 12px 0 4px; font-size: 24px; }
   .login p { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
-  .login input[type=password] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 10px; font-size: 16px; }
+  .login input[type=password], .login input[type=text] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 10px; font-size: 16px; }
   .login .btn { width: 100%; padding: 12px; font-size: 17px; }
   .login label { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
   .err { color: var(--rose); font-size: 14px; min-height: 21px; margin-top: 8px; }
@@ -85,7 +85,11 @@
   var API = (self.TZ_API || '') + '/api/';
   var root = document.getElementById('root');
   var data = null, range = 'd30', pw = '';
-  try { pw = localStorage.getItem('tz-stats-pw') || sessionStorage.getItem('tz-stats-pw') || ''; } catch (e) {}
+  var user = '';
+  try {
+    var saved = JSON.parse(localStorage.getItem('tz-stats-login') || sessionStorage.getItem('tz-stats-login') || 'null');
+    if (saved) { user = saved.u || ''; pw = saved.p || ''; }
+  } catch (e) {}
 
   var KIND = { web: 'אתר בדפדפן', pwa: 'אפליקציה מהדפדפן', 'android-app': 'אפליקציית אנדרואיד', 'windows-app': 'תוכנת Windows' };
   var OS = { android: 'אנדרואיד', ios: 'אייפון / אייפד', windows: 'Windows', mac: 'Mac', linux: 'Linux', chromeos: 'Chromebook', other: 'אחר' };
@@ -108,40 +112,43 @@
 
   function login(msg, setup) {
     root.innerHTML = '<div class="card login"><img src="../logo.png" alt=""><h1>סטטיסטיקה</h1>' +
-      (setup ? '<p>זו הכניסה הראשונה. בחר סיסמה לעמוד (לפחות 6 תווים). רק מי שיודע אותה יראה את הנתונים.</p>'
-             : '<p>העמוד פרטי. הכנס את הסיסמה.</p>') +
-      '<form id="f"><input type="password" id="p1" autocomplete="' + (setup ? 'new-password' : 'current-password') + '" placeholder="סיסמה" required>' +
+      (setup ? '<p>זו הכניסה הראשונה. בחר שם משתמש וסיסמה לעמוד (סיסמה של לפחות 6 תווים). רק מי שיודע אותם יראה את הנתונים.</p>'
+             : '<p>העמוד פרטי. הכנס שם משתמש וסיסמה.</p>') +
+      '<form id="f"><input type="text" id="u1" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="שם משתמש" required value="' + esc(user) + '">' +
+      '<input type="password" id="p1" autocomplete="' + (setup ? 'new-password' : 'current-password') + '" placeholder="סיסמה" required>' +
       (setup ? '<input type="password" id="p2" autocomplete="new-password" placeholder="שוב את אותה סיסמה" required>' : '') +
       '<label><input type="checkbox" id="rem" checked> לזכור במכשיר הזה</label>' +
       '<button class="btn primary" id="go">' + (setup ? 'שמירת הסיסמה וכניסה' : 'כניסה') + '</button>' +
       '<div class="err" id="err">' + esc(msg || '') + '</div></form></div>';
     var f = document.getElementById('f');
-    document.getElementById('p1').focus();
+    document.getElementById(user ? 'p1' : 'u1').focus();
     f.onsubmit = function (e) {
       e.preventDefault();
-      var p1 = document.getElementById('p1').value, err = document.getElementById('err');
+      var p1 = document.getElementById('p1').value, u1 = document.getElementById('u1').value.trim(), err = document.getElementById('err');
       if (setup) {
+        if (u1.length < 2) { err.textContent = 'שם המשתמש קצר מדי (לפחות 2 תווים).'; return; }
         if (p1.length < 6) { err.textContent = 'הסיסמה קצרה מדי (לפחות 6 תווים).'; return; }
         if (p1 !== document.getElementById('p2').value) { err.textContent = 'שתי הסיסמאות לא זהות.'; return; }
       }
       var rem = document.getElementById('rem').checked;
       document.getElementById('go').disabled = true;
-      (setup ? post('stats/password', { newPw: p1 }) : post('stats', { pw: p1 })).then(function (j) {
-        if (j.ok) { pw = p1; remember(rem); data = j.data; render(); }
+      (setup ? post('stats/password', { newPw: p1, newUser: u1 }) : post('stats', { pw: p1, user: u1 })).then(function (j) {
+        if (j.ok) { pw = p1; user = u1; remember(rem); data = j.data; render(); }
         else if (j.setup) login('', true);
-        else login(j.error === 'busy' ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.' : 'הסיסמה לא נכונה.', false);
+        else login(j.error === 'busy' ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.' : 'שם המשתמש או הסיסמה לא נכונים.', false);
       }).catch(function () { err.textContent = 'אין חיבור לשרת. נסה שוב.'; document.getElementById('go').disabled = false; });
     };
   }
   function remember(rem) {
     try {
+      localStorage.removeItem('tz-stats-login'); sessionStorage.removeItem('tz-stats-login');
       localStorage.removeItem('tz-stats-pw'); sessionStorage.removeItem('tz-stats-pw');
-      if (pw) (rem ? localStorage : sessionStorage).setItem('tz-stats-pw', pw);
+      if (pw) (rem ? localStorage : sessionStorage).setItem('tz-stats-login', JSON.stringify({ u: user, p: pw }));
     } catch (e) {}
   }
 
   function load() {
-    return post('stats', { pw: pw }).then(function (j) {
+    return post('stats', { pw: pw, user: user }).then(function (j) {
       if (j.ok) { data = j.data; render(); }
       else if (j.setup) login('', true);
       else { pw = ''; remember(false); login(j.error === 'busy' ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.' : '', false); }
@@ -227,7 +234,7 @@
         '<p class="empty" style="margin:8px 0 0">' + num(d.excluded || 0) + ' מכשירים מסומנים כ"לא לספור". בטלפון ובתוכנת Windows מסמנים באפליקציה עצמה: הגדרות ← מתקדם ← "לא לספור את המכשיר הזה". ' +
         'אחרי שסימנת את כל המכשירים שלך אפשר לאפס את הספירה, כדי שהכניסות שלך מלפני כן לא יופיעו.</p>' +
         '<div style="margin-top:10px"><button class="btn" id="reset">איפוס הספירה</button></div></div>' +
-      '<div class="foot"><button class="btn" id="chpw">שינוי סיסמה</button><button class="btn" id="out">יציאה</button></div>';
+      '<div class="foot"><button class="btn" id="chpw">שינוי שם משתמש וסיסמה</button><button class="btn" id="out">יציאה</button></div>';
 
     document.getElementById('seg').onclick = function (e) { var r = e.target.getAttribute('data-r'); if (r) { range = r; render(); } };
     document.getElementById('refresh').onclick = function () { this.disabled = true; load(); };
@@ -241,17 +248,21 @@
     };
     document.getElementById('reset').onclick = function () {
       if (!confirm('לאפס את כל הספירה (כניסות, הורדות, התקנות ומכשירים)? אי אפשר לבטל את זה.')) return;
-      post('stats/reset', { pw: pw }).then(function (j) { if (j.ok) { data = j.data; render(); } else alert('האיפוס נכשל.'); });
+      post('stats/reset', { pw: pw, user: user }).then(function (j) { if (j.ok) { data = j.data; render(); } else alert('האיפוס נכשל.'); });
     };
     github();
   }
 
   function changePw() {
+    var nu = prompt('שם משתמש (אפשר להשאיר כמו שהוא):', user);
+    if (nu == null) return;
+    nu = nu.trim();
+    if (nu.length < 2) { alert('שם המשתמש קצר מדי.'); return; }
     var n = prompt('סיסמה חדשה (לפחות 6 תווים):');
     if (n == null) return;
     if (n.length < 6) { alert('הסיסמה קצרה מדי.'); return; }
-    post('stats/password', { pw: pw, newPw: n }).then(function (j) {
-      if (j.ok) { pw = n; var rem = false; try { rem = !!localStorage.getItem('tz-stats-pw'); } catch (e) {} remember(rem); alert('הסיסמה שונתה ✓'); }
+    post('stats/password', { pw: pw, user: user, newPw: n, newUser: nu }).then(function (j) {
+      if (j.ok) { pw = n; user = nu; var rem = false; try { rem = !!localStorage.getItem('tz-stats-login'); } catch (e) {} remember(rem); alert('שם המשתמש והסיסמה עודכנו ✓'); }
       else alert(j.error === 'env' ? 'הסיסמה מוגדרת בהגדרות השרת ב-Cloudflare, ושם משנים אותה.' : 'לא הצלחתי לשנות את הסיסמה.');
     });
   }

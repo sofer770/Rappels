@@ -85,7 +85,9 @@ function same(a, b) {
 }
 
 // מחזיר 'ok' / 'setup' (עוד לא נקבעה סיסמה) / 'wrong' / 'busy'
-export async function checkPw(hub, pw) {
+const normUser = (u) => (typeof u === 'string' ? u.trim().toLowerCase() : '');
+
+export async function checkPw(hub, pw, user) {
   const now = Date.now();
   const fails = JSON.parse(hub.kvGet('statsFails') || '[]').filter((t) => t > now - 10 * 60000);
   if (fails.length >= 10) return 'busy';
@@ -93,20 +95,28 @@ export async function checkPw(hub, pw) {
   const saved = hub.kvGet('statsPw');
   if (!envPw && !saved) return 'setup';
   if (typeof pw !== 'string' || !pw) return 'wrong'; // בלי סיסמה בכלל: לא נספר כניסיון כושל
+  const u = normUser(user);
   let ok = false;
-  {
-    if (envPw) ok = same(await sha(pw), await sha(envPw));
-    else { const s = JSON.parse(saved); ok = same(await sha(s.salt + pw), s.hash); }
+  if (envPw) {
+    const envUser = normUser(hub.env.STATS_USER || '');
+    ok = same(await sha(pw), await sha(envPw)) && (!envUser || same(await sha(u), await sha(envUser)));
+  } else {
+    const s = JSON.parse(saved);
+    // שם המשתמש נבדק יחד עם הסיסמה. סיסמה ישנה בלי שם משתמש: הכניסה הראשונה עם סיסמה נכונה קובעת את השם.
+    ok = same(await sha(s.salt + pw), s.hash) && (!s.user || same(await sha(s.salt + u), await sha(s.salt + s.user)));
+    if (ok && !s.user && u) { s.user = u; hub.kvSet('statsPw', JSON.stringify(s)); }
   }
   if (!ok) { fails.push(now); hub.kvSet('statsFails', JSON.stringify(fails)); return 'wrong'; }
   return 'ok';
 }
 
-export async function setPw(hub, pw) {
+export async function setPw(hub, pw, user) {
   if (typeof pw !== 'string' || pw.length < 6 || pw.length > 200) return false;
+  const u = normUser(user);
+  if (u.length < 2 || u.length > 60) return false;
   const a = new Uint8Array(16); crypto.getRandomValues(a);
   const salt = [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
-  hub.kvSet('statsPw', JSON.stringify({ salt, hash: await sha(salt + pw) }));
+  hub.kvSet('statsPw', JSON.stringify({ salt, user: u, hash: await sha(salt + pw) }));
   return true;
 }
 
