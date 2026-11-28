@@ -925,7 +925,7 @@
       (NAT ? (!ready ? '<button class="btn primary" data-s="setup">השלמת ההגדרה</button>' : '') : (ps !== 'on' ? '<button class="btn primary" data-s="enable">הפעלת התראות</button>' : '')) +
       '<button class="btn" data-s="test">התראת בדיקה</button></div></div>';
     if (!NAT && !standalone()) h += '<div class="card"><h3>' + ic('install') + ' התקנה</h3><button class="btn primary" data-s="install">' + ic('install') + ' התקנת האפליקציה</button></div>';
-    h += '<div class="card"><h3>🎵 צליל ברירת מחדל</h3><div class="sounds">' + SND.list.map(function (s) { return '<button class="snd' + (st.sound === s.id ? ' on' : '') + '" data-snd="' + s.id + '"><span class="play">' + ic('play') + '</span>' + s.name + '</button>'; }).join('') + '</div>' +
+    h += '<div class="card"><h3>🎵 צליל ברירת מחדל</h3><details class="snd-pick"><summary><span>הצליל שנבחר: <b id="snd-cur">' + esc(SND.name(st.sound)) + '</b></span><span class="snd-open">בחירת צליל ▾</span></summary><div class="sounds">' + SND.list.map(function (s) { return '<button class="snd' + (st.sound === s.id ? ' on' : '') + '" data-snd="' + s.id + '"><span class="play">' + ic('play') + '</span>' + s.name + '</button>'; }).join('') + '</div></details>' +
       '<div class="field" style="margin-top:12px"><label for="s-vol">עוצמה</label><input type="range" id="s-vol" min="0.1" max="1" step="0.05" value="' + st.volume + '" style="width:100%;accent-color:var(--accent)"></div>' +
       '<label class="switch"><span>להשמיע שוב ושוב עד שלוחצים (כשהאפליקציה פתוחה)</span><input type="checkbox" id="s-loop"' + (st.loop ? ' checked' : '') + '></label>' +
       (NAT ? '<p class="small">הצליל שנבחר מתנגן גם כשהאפליקציה סגורה.</p>' : '<p class="small">כשהאפליקציה סגורה, ההתראה מגיעה עם צליל ההתראות של הטלפון או המחשב. הצלילים שכאן מתנגנים כשהאפליקציה פתוחה או ברקע.</p>') + '</div>';
@@ -955,7 +955,7 @@
     s.addEventListener('click', async function (e) {
       if (e.target.closest('[data-x="close"]')) return closeSheet();
       var snd = e.target.closest('[data-snd]');
-      if (snd) { SND.unlock(); st.sound = snd.dataset.snd; SND.stop(); SND.play(st.sound, st.volume); $$('.snd', s).forEach(function (b) { b.classList.toggle('on', b === snd); }); saveSettings(); changed(); return; }
+      if (snd) { SND.unlock(); st.sound = snd.dataset.snd; SND.stop(); SND.play(st.sound, st.volume); $$('.snd', s).forEach(function (b) { b.classList.toggle('on', b === snd); }); if ($('#snd-cur', s)) $('#snd-cur', s).textContent = SND.name(st.sound); saveSettings(); changed(); return; }
       var th = e.target.closest('button[data-theme]'); if (th) { st.theme = th.dataset.theme; applyTheme(); saveSettings(); $$('[data-theme]', s).forEach(function (b) { b.classList.toggle('on', b === th); }); return; }
       var ac = e.target.closest('button[data-acc]'); if (ac) { st.accent = ac.dataset.acc; applyTheme(); saveSettings(); $$('[data-acc]', s).forEach(function (b) { b.classList.toggle('on', b === ac); }); return; }
       var b = e.target.closest('[data-s]'); if (!b) return;
