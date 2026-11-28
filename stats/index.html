@@ -78,6 +78,7 @@
 <body>
 <main id="root"></main>
 <script src="../config.js"></script>
+<script src="../track.js"></script>
 <script>
 (function () {
   'use strict';
@@ -171,7 +172,16 @@
       }).join('') + '</div><div class="axis"><span>' + dmy(s[0].day) + '</span><span>' + dmy(s[s.length - 1].day) + '</span></div></div>';
   }
 
+  // הדפדפן שבו בעל האפליקציה רואה את הסטטיסטיקה לא נספר
+  var autoDone = false;
+  function autoExclude() {
+    if (autoDone || !self.TZTrack) return; autoDone = true;
+    try { if (localStorage.getItem('tz-notrack-auto') === 'off') return; } catch (e) {}
+    if (!TZTrack.excluded()) TZTrack.setExcluded(true);
+  }
+
   function render() {
+    autoExclude();
     var d = data, sv = d.server;
     var kpi = function (label, color, val, sub) {
       return '<div class="kpi"><div class="l"><i style="background:' + color + '"></i>' + label + '</div><div class="v">' + num(val) + '</div><div class="s">' + sub + '</div></div>';
@@ -212,12 +222,27 @@
           '<li>לא נשמר שום תוכן של תזכורות, שם, טלפון או כתובת IP. רק סוג המכשיר, המערכת, הדפדפן והמדינה.</li>' +
         '</ul></div>' +
       '</div>' +
+      '<div class="card" style="margin-top:12px"><h2>המכשירים שלי</h2>' +
+        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="me"' + (self.TZTrack && TZTrack.excluded() ? ' checked' : '') + '> לא לספור את הדפדפן הזה</label>' +
+        '<p class="empty" style="margin:8px 0 0">' + num(d.excluded || 0) + ' מכשירים מסומנים כ"לא לספור". בטלפון ובתוכנת Windows מסמנים באפליקציה עצמה: הגדרות ← מתקדם ← "לא לספור את המכשיר הזה". ' +
+        'אחרי שסימנת את כל המכשירים שלך אפשר לאפס את הספירה, כדי שהכניסות שלך מלפני כן לא יופיעו.</p>' +
+        '<div style="margin-top:10px"><button class="btn" id="reset">איפוס הספירה</button></div></div>' +
       '<div class="foot"><button class="btn" id="chpw">שינוי סיסמה</button><button class="btn" id="out">יציאה</button></div>';
 
     document.getElementById('seg').onclick = function (e) { var r = e.target.getAttribute('data-r'); if (r) { range = r; render(); } };
     document.getElementById('refresh').onclick = function () { this.disabled = true; load(); };
     document.getElementById('out').onclick = function () { pw = ''; remember(false); data = null; login('', false); };
     document.getElementById('chpw').onclick = changePw;
+    document.getElementById('me').onchange = function () {
+      if (!self.TZTrack) return;
+      TZTrack.setExcluded(this.checked);
+      try { localStorage.setItem('tz-notrack-auto', this.checked ? 'on' : 'off'); } catch (e) {}
+      setTimeout(load, 600);
+    };
+    document.getElementById('reset').onclick = function () {
+      if (!confirm('לאפס את כל הספירה (כניסות, הורדות, התקנות ומכשירים)? אי אפשר לבטל את זה.')) return;
+      post('stats/reset', { pw: pw }).then(function (j) { if (j.ok) { data = j.data; render(); } else alert('האיפוס נכשל.'); });
+    };
     github();
   }
 

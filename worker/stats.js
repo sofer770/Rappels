@@ -2,7 +2,7 @@
 // נשמרים רק מונים לפי יום ומזהה אקראי של מכשיר (בלי תוכן תזכורות ובלי פרטים אישיים).
 
 const ONE = (list) => new Set(list);
-const EV = ONE(['visit', 'download', 'install']);
+const EV = ONE(['visit', 'download', 'install', 'optout', 'optin']);
 const PAGE = ONE(['app', 'download']);
 const KIND = ONE(['web', 'pwa', 'android-app', 'windows-app']);
 const OS = ONE(['android', 'ios', 'windows', 'mac', 'linux', 'chromeos', 'other']);
@@ -19,6 +19,15 @@ export function initStats(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS st_count (day TEXT, ev TEXT, os TEXT, kind TEXT, x TEXT, n INTEGER, PRIMARY KEY (day, ev, os, kind, x))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS st_vis (vid TEXT PRIMARY KEY, first INTEGER, last INTEGER, os TEXT, kind TEXT, br TEXT, dev TEXT, country TEXT, installed TEXT)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS st_uday (day TEXT, vid TEXT, PRIMARY KEY (day, vid))`);
+  // מכשירים שלא נספרים (המכשירים של בעל האפליקציה)
+  sql.exec(`CREATE TABLE IF NOT EXISTS st_excl (vid TEXT PRIMARY KEY, at INTEGER)`);
+}
+
+// איפוס הספירה (כניסות, הורדות, התקנות). המכשירים שסומנו "לא לספור" נשארים מסומנים.
+export function resetStats(sql) {
+  sql.exec(`DELETE FROM st_count WHERE ev <> 'push'`);
+  sql.exec('DELETE FROM st_vis');
+  sql.exec('DELETE FROM st_uday');
 }
 
 export function bump(sql, ev, os = '', kind = '', x = '', n = 1, t = Date.now()) {
@@ -34,6 +43,15 @@ export function hit(sql, b, country) {
   const cc = /^[A-Z]{2}$/.test(country || '') ? country : '';
   const now = Date.now(), day = dayOf(now);
   const vid = VID_RE.test(b.vid || '') ? b.vid : null;
+  if (ev === 'optout' || ev === 'optin') {
+    if (!vid) return false;
+    if (ev === 'optin') { sql.exec('DELETE FROM st_excl WHERE vid = ?', vid); return true; }
+    sql.exec('INSERT OR REPLACE INTO st_excl (vid, at) VALUES (?, ?)', vid, now);
+    sql.exec('DELETE FROM st_vis WHERE vid = ?', vid);
+    sql.exec('DELETE FROM st_uday WHERE vid = ?', vid);
+    return true;
+  }
+  if (vid && sql.exec('SELECT 1 FROM st_excl WHERE vid = ?', vid).toArray().length) return true;
   if (vid) {
     const cur = sql.exec('SELECT installed FROM st_vis WHERE vid = ?', vid).toArray();
     if (cur.length && ev === 'install') {
@@ -135,6 +153,7 @@ export function report(sql) {
       active30: group('SELECT kind AS k, COUNT(*) AS n FROM st_vis WHERE last >= ? GROUP BY kind', now - 30 * 86400000)
     },
     series: days.map((d) => ({ day: d, visitors: vDay[d] || 0, views: vw[d] || 0, downloads: dl[d] || 0, installs: ins[d] || 0, push: pu[d] || 0 })),
+    excluded: one('SELECT COUNT(*) AS n FROM st_excl').n,
     server: {
       pushDevices: one('SELECT COUNT(*) AS n FROM devices WHERE sub IS NOT NULL').n,
       pushDevicesActive30: one('SELECT COUNT(*) AS n FROM devices WHERE sub IS NOT NULL AND seen >= ?', now - 30 * 86400000).n,

@@ -2,7 +2,7 @@
 // כל המידע נשמר ב-Durable Object אחד (SQLite). שעון מעורר (alarm) מעיר אותו בדיוק בזמן ההתראה הבאה,
 // ו-cron כל דקה הוא גיבוי.
 import { generateVapid, sendPush } from './push.js';
-import { initStats, hit, bump, checkPw, setPw, report, prune } from './stats.js';
+import { initStats, hit, bump, checkPw, setPw, report, prune, resetStats } from './stats.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -42,7 +42,7 @@ export default {
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_JOBS = 400;
-const SERVER_VERSION = '2026-11-28b'; // מאפשר לבדוק שהשרת באמת עודכן
+const SERVER_VERSION = '2026-11-28c'; // מאפשר לבדוק שהשרת באמת עודכן
 
 export class Hub {
   constructor(state, env) {
@@ -183,7 +183,7 @@ export class Hub {
         hit(this.sql, body, req.headers.get('x-tz-country'));
         return json({ ok: true });
       }
-      if (path === 'stats' || path === 'stats/password') {
+      if (path === 'stats' || path === 'stats/password' || path === 'stats/reset') {
         const st = await checkPw(this, body.pw);
         if (st === 'busy') return json({ error: 'busy' }, 429);
         if (st === 'setup') {
@@ -193,6 +193,7 @@ export class Hub {
           return json({ ok: true, data: report(this.sql) });
         }
         if (st !== 'ok') return json({ error: 'wrong' }, 403);
+        if (path === 'stats/reset') resetStats(this.sql);
         if (path === 'stats/password') {
           if (this.env && this.env.STATS_PASSWORD) return json({ error: 'env' }, 400);
           if (!(await setPw(this, body.newPw))) return json({ error: 'short' }, 400);
