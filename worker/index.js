@@ -2,6 +2,7 @@
 // כל המידע נשמר ב-Durable Object אחד (SQLite). שעון מעורר (alarm) מעיר אותו בדיוק בזמן ההתראה הבאה,
 // ו-cron כל דקה הוא גיבוי.
 import { generateVapid, sendPush } from './push.js';
+import { initStats, hit, bump, checkPw, setPw, report, prune } from './stats.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -17,6 +18,12 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
       const hub = env.HUB.get(env.HUB.idFromName('main'));
+      // מדינה (לפי Cloudflare) לסטטיסטיקה בלבד; כתובת ה-IP לא נשמרת
+      if (url.pathname === '/api/hit') {
+        const h = new Headers(req.headers);
+        h.set('x-tz-country', (req.cf && req.cf.country) || '');
+        return hub.fetch(new Request(req, { headers: h }));
+      }
       return hub.fetch(req);
     }
     const res = await env.ASSETS.fetch(req);
@@ -35,7 +42,7 @@ export default {
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_JOBS = 400;
-const SERVER_VERSION = '2026-11-28a'; // מאפשר לבדוק שהשרת באמת עודכן
+const SERVER_VERSION = '2026-11-28b'; // מאפשר לבדוק שהשרת באמת עודכן
 
 export class Hub {
   constructor(state, env) {
@@ -52,6 +59,7 @@ export class Hub {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, gid TEXT, exp INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (gid TEXT, id TEXT, data TEXT, updated INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (gid, id))`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS items_s ON items(gid, seq)`);
+    initStats(this.sql);
   }
 
   kvGet(k) {
@@ -170,6 +178,28 @@ export class Hub {
 
       if (path.startsWith('group/')) return this.group(path.slice(6), body);
 
+      // ---------- סטטיסטיקה ----------
+      if (path === 'hit') {
+        hit(this.sql, body, req.headers.get('x-tz-country'));
+        return json({ ok: true });
+      }
+      if (path === 'stats' || path === 'stats/password') {
+        const st = await checkPw(this, body.pw);
+        if (st === 'busy') return json({ error: 'busy' }, 429);
+        if (st === 'setup') {
+          // בפעם הראשונה: מי שנכנס לעמוד בוחר את הסיסמה
+          if (path !== 'stats/password') return json({ setup: true });
+          if (!(await setPw(this, body.newPw))) return json({ error: 'short' }, 400);
+          return json({ ok: true, data: report(this.sql) });
+        }
+        if (st !== 'ok') return json({ error: 'wrong' }, 403);
+        if (path === 'stats/password') {
+          if (this.env && this.env.STATS_PASSWORD) return json({ error: 'env' }, 400);
+          if (!(await setPw(this, body.newPw))) return json({ error: 'short' }, 400);
+        }
+        return json({ ok: true, data: report(this.sql) });
+      }
+
       if (path === 'sync') {
         const a = this.auth(body.id, body.secret, true);
         if (a !== 'ok') return json({ error: a }, a === 'forbidden' ? 403 : 400);
@@ -269,7 +299,7 @@ export class Hub {
             this.lastStatus = st;
             this.kvSet('st:' + j.device, JSON.stringify({ at: Date.now(), status: st, text: r.text, host: new URL(sub.endpoint).host }));
             if (st === 404 || st === 410) dead.add(j.device);
-            else if (st < 300) sent++;
+            else if (st < 300) { sent++; bump(this.sql, 'push'); }
           } catch (e) {
             this.lastStatus = String(e && e.message || e);
             this.kvSet('st:' + j.device, JSON.stringify({ at: Date.now(), status: 0, text: this.lastStatus }));
@@ -280,6 +310,7 @@ export class Hub {
     }
     // ניקוי מכשירים שלא נראו שנה
     this.sql.exec('DELETE FROM devices WHERE seen < ?', now - 365 * 86400000);
+    prune(this.sql);
     const next = this.sql.exec('SELECT MIN(t) AS t FROM jobs').one();
     if (next && next.t != null) await this.state.storage.setAlarm(Math.max(next.t, Date.now() + 200));
     return sent;
