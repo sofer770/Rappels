@@ -1,5 +1,5 @@
 /* תזכורות - Service Worker: עבודה בלי רשת, הצגת התראות כשהאפליקציה סגורה, ופעולות מתוך ההתראה. */
-var VERSION = 'tz-v2.0.6';
+var VERSION = 'tz-v2.0.7';
 importScripts('config.js', 'schedule.js', 'store.js');
 
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'schedule.js', 'store.js', 'sounds.js', 'holidays.js', 'config.js', 'manifest.json', 'logo.png', 'icon-192.png', 'badge.png', 'voice-note.js'];
@@ -88,7 +88,7 @@ self.addEventListener('notificationclick', function (e) {
       return;
     }
     var list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    var target = self.registration.scope + '?open=' + encodeURIComponent(data.rid || '') + '&occ=' + (data.occ || '');
+    var target = self.registration.scope + '?open=' + encodeURIComponent(data.rid || '') + '&occ=' + (data.occ || data.t || '');
     for (var i = 0; i < list.length; i++) {
       if ('focus' in list[i]) { list[i].postMessage({ type: 'open', data: data }); return list[i].focus(); }
     }
