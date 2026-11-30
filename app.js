@@ -174,11 +174,7 @@
     var tomorrow = active.filter(function (x) { return dayDiff(x.st.at) === 1; });
     var week = active.filter(function (x) { var d = dayDiff(x.st.at); return d > 1 && d < 7; });
     var bdays = state.list.filter(function (r) { return r.type === 'birthday' && !r.deleted; }).map(function (r) { return S.nextAfter(r, now - 1); }).filter(function (t) { return t && t - now < 30 * DAY; });
-    var next = active[0];
     var h = '<div class="widgets">';
-    h += '<button class="widget hero" data-go="' + (next ? 'edit:' + next.r.id : 'new') + '">' + (next
-      ? '<div class="l">' + ic('bell') + ' התזכורת הבאה · ' + esc(whenLabel(next.st.at)) + '</div><div class="t">' + esc(S.titleFor(next.r, next.st.at)) + '</div><div class="cd" data-countdown="' + next.st.at + '">' + esc(countdown(next.st.at)) + '</div>'
-      : '<div class="t">אין תזכורות קרובות</div><div class="l">לחצו כאן כדי להוסיף תזכורת ראשונה</div>') + '</button>';
     h += '<button class="widget red" data-go="list"><div class="n">' + overdue.length + '</div><div class="l">באיחור</div></button>';
     h += '<button class="widget acc" data-go="list"><div class="n">' + today.length + '</div><div class="l">היום</div></button>';
     h += '<button class="widget amber" data-go="list"><div class="n">' + (tomorrow.length + week.length) + '</div><div class="l">השבוע</div></button>';
