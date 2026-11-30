@@ -228,3 +228,6 @@ textarea.input { min-height: 72px; resize: vertical; }
 .menu button { display: flex; width: 100%; padding: 10px 12px; border-radius: 10px; text-align: start; gap: 8px; align-items: center; }
 .menu button:hover { background: var(--accent-soft); }
 .search { margin-bottom: 10px; }
+.item .mini.del { background: transparent; color: var(--danger); opacity: .75; }
+.item .mini.del:hover { opacity: 1; }
+.warn-year { margin-top: 8px; padding: 10px; border-radius: 12px; background: #fff4e5; color: #8a4b00; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
