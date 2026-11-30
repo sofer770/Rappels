@@ -42,7 +42,7 @@ export default {
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_JOBS = 400;
-const SERVER_VERSION = '2026-11-28c'; // מאפשר לבדוק שהשרת באמת עודכן
+const SERVER_VERSION = '2026-11-30a'; // מאפשר לבדוק שהשרת באמת עודכן
 
 export class Hub {
   constructor(state, env) {
@@ -56,6 +56,8 @@ export class Hub {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS jobs_d ON jobs(device)`);
     // סנכרון בין מכשירים: קבוצה = כמה מכשירים של אותו אדם, מחוברים בקוד
     this.sql.exec(`CREATE TABLE IF NOT EXISTS groups (gid TEXT PRIMARY KEY, key TEXT, created INTEGER, seen INTEGER)`);
+    // מכשירי המנהל: קבוצת סנכרון שכל המכשירים בה לא נספרים בסטטיסטיקה
+    try { this.sql.exec('ALTER TABLE groups ADD COLUMN notrack INTEGER DEFAULT 0'); } catch (e) {}
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, gid TEXT, exp INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (gid TEXT, id TEXT, data TEXT, updated INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (gid, id))`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS items_s ON items(gid, seq)`);
@@ -145,10 +147,15 @@ export class Hub {
       this.kvSet('seq', String(seq));
       return json({ ok: true, saved: n, seq });
     }
+    if (op === 'notrack') {
+      this.sql.exec('UPDATE groups SET notrack = ? WHERE gid = ?', b.on ? 1 : 0, b.gid);
+      return json({ ok: true, notrack: !!b.on });
+    }
     if (op === 'pull') {
       const since = Number(b.since) || 0;
+      const nt = !!this.sql.exec('SELECT notrack FROM groups WHERE gid = ?', b.gid).one().notrack;
       const rows = this.sql.exec('SELECT id, data, updated, deleted, seq FROM items WHERE gid = ? AND seq > ? ORDER BY seq LIMIT 300', b.gid, since).toArray();
-      return json({ ok: true, items: rows.map((r) => ({ id: r.id, data: r.data ? JSON.parse(r.data) : null, updated: r.updated, deleted: !!r.deleted })), more: rows.length === 300, seq: rows.length ? rows[rows.length - 1].seq : since });
+      return json({ ok: true, items: rows.map((r) => ({ id: r.id, data: r.data ? JSON.parse(r.data) : null, updated: r.updated, deleted: !!r.deleted })), more: rows.length === 300, seq: rows.length ? rows[rows.length - 1].seq : since, notrack: nt });
     }
     if (op === 'devices') {
       return json({ ok: true, count: this.sql.exec('SELECT COUNT(*) AS c FROM items WHERE gid = ?', b.gid).one().c });
