@@ -42,6 +42,7 @@
             else if (x.data && (!local || (local.updated || 0) < x.updated)) { x.data.updated = x.updated; await Store.putRaw(x.data); changed = true; }
           }
           gr.seq = res.seq; more = res.more;
+          if (typeof res.notrack === 'boolean') applyNoTrack(res.notrack);
         }
         gr.lastSync = Date.now();
         await setGroup(gr);
@@ -66,6 +67,19 @@
     Store[m] = function () { return orig.apply(Store, arguments).then(function (x) { soon(); return x; }); };
   });
 
+  // מכשירים שמחוברים בסנכרון למכשירי המנהל לא נספרים בסטטיסטיקה
+  function applyNoTrack(on) {
+    var T = g.TZTrack; if (!T) return;
+    if (on && !T.excluded()) T.setExcluded(true, 'g');
+    else if (!on && T.source() === 'g') T.setExcluded(false);
+  }
+  async function setNoTrack(on) {
+    var gr = await group();
+    if (!gr || !gr.gid) return false;
+    await post('notrack', { gid: gr.gid, key: gr.key, on: !!on });
+    return true;
+  }
+
   async function create() {
     var gr = await group();
     if (!gr || !gr.gid) gr = { gid: Store.rid(22), key: Store.rid(32), seq: 0, pushedAt: 0 };
@@ -87,5 +101,5 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') run(); });
   setTimeout(run, 1200);
 
-  g.TZSync = { run: run, create: create, join: join, leave: leave, state: state };
+  g.TZSync = { run: run, create: create, join: join, leave: leave, state: state, setNoTrack: setNoTrack };
 })(window);

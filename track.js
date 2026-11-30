@@ -46,10 +46,12 @@
     // מכשיר של בעל האפליקציה: לא נספר בסטטיסטיקה (מסמנים בהגדרות > מתקדם, או בעמוד הסטטיסטיקה)
     g.TZTrack = {
       excluded: excluded,
-      setExcluded: function (on) {
-        try { if (on) localStorage.setItem('tz-notrack', '1'); else localStorage.removeItem('tz-notrack'); } catch (e) {}
+      // src: 'g' = נקבע אוטומטית כי המכשיר מחובר בסנכרון למכשירי המנהל
+      setExcluded: function (on, src) {
+        try { if (on) localStorage.setItem('tz-notrack', src || '1'); else localStorage.removeItem('tz-notrack'); } catch (e) {}
         send(on ? 'optout' : 'optin');
-      }
+      },
+      source: function () { try { return localStorage.getItem('tz-notrack'); } catch (e) { return null; } }
     };
     if (page === 'stats') return; // עמוד הסטטיסטיקה עצמו לא נספר
     send('visit');

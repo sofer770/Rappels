@@ -187,8 +187,39 @@
     if (!TZTrack.excluded()) TZTrack.setExcluded(true);
   }
 
+  // קבוצת הסנכרון של הדפדפן הזה (אם הוא מחובר לטלפון): כל המכשירים בה מזוהים כמכשירי המנהל
+  var myGroup = null;
+  function readGroup() {
+    return new Promise(function (res) {
+      try {
+        var r = indexedDB.open('tz-reminders');
+        // אם האפליקציה מעולם לא נפתחה בדפדפן הזה: לא יוצרים מאגר ריק (זה היה מקלקל אותה)
+        r.onupgradeneeded = function () { r.transaction.abort(); };
+        r.onsuccess = function () {
+          var db = r.result;
+          if (!db.objectStoreNames.contains('meta')) { db.close(); return res(null); }
+          var q = db.transaction('meta', 'readonly').objectStore('meta').get('group');
+          q.onsuccess = function () { db.close(); res(q.result && q.result.gid ? q.result : null); };
+          q.onerror = function () { db.close(); res(null); };
+        };
+        r.onerror = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+  }
+  function markGroup(on) {
+    return readGroup().then(function (gr) {
+      myGroup = gr;
+      var el = document.getElementById('grp');
+      if (!gr) { if (el) el.textContent = 'הדפדפן הזה לא מחובר בסנכרון לטלפון. כדי שגם הטלפון יזוהה כמכשיר שלך: חבר אותם בקוד סנכרון (הגדרות ← סנכרון), או סמן בטלפון: הגדרות ← מתקדם ← "אני המנהל".'; return; }
+      return post('group/notrack', { gid: gr.gid, key: gr.key, on: !!on }).then(function () {
+        if (el) el.textContent = on ? '✓ כל המכשירים שמחוברים בסנכרון לדפדפן הזה (הטלפון, תוכנת Windows) מזוהים כמכשירי מנהל ולא נספרים. הם יתעדכנו בפעם הבאה שייפתחו.' : 'המכשירים המחוברים בסנכרון ייספרו שוב.';
+      });
+    }).catch(function () {});
+  }
+
   function render() {
     autoExclude();
+    setTimeout(function () { if (autoDone && self.TZTrack && TZTrack.excluded()) markGroup(true); }, 0);
     var d = data, sv = d.server;
     var kpi = function (label, color, val, sub) {
       return '<div class="kpi"><div class="l"><i style="background:' + color + '"></i>' + label + '</div><div class="v">' + num(val) + '</div><div class="s">' + sub + '</div></div>';
@@ -230,8 +261,9 @@
         '</ul></div>' +
       '</div>' +
       '<div class="card" style="margin-top:12px"><h2>המכשירים שלי</h2>' +
-        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="me"' + (self.TZTrack && TZTrack.excluded() ? ' checked' : '') + '> לא לספור את הדפדפן הזה</label>' +
-        '<p class="empty" style="margin:8px 0 0">' + num(d.excluded || 0) + ' מכשירים מסומנים כ"לא לספור". בטלפון ובתוכנת Windows מסמנים באפליקציה עצמה: הגדרות ← מתקדם ← "לא לספור את המכשיר הזה". ' +
+        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="me"' + (self.TZTrack && TZTrack.excluded() ? ' checked' : '') + '> אני המנהל: לא לספור את הדפדפן הזה ואת המכשירים המחוברים אליו בסנכרון</label>' +
+        '<p class="empty" id="grp" style="margin:8px 0 0"></p>' +
+        '<p class="empty" style="margin:8px 0 0">' + num(d.excluded || 0) + ' מכשירים מזוהים כמכשירי מנהל ולא נספרים. ' +
         'אחרי שסימנת את כל המכשירים שלך אפשר לאפס את הספירה, כדי שהכניסות שלך מלפני כן לא יופיעו.</p>' +
         '<div style="margin-top:10px"><button class="btn" id="reset">איפוס הספירה</button></div></div>' +
       '<div class="foot"><button class="btn" id="chpw">שינוי שם משתמש וסיסמה</button><button class="btn" id="out">יציאה</button></div>';
@@ -243,6 +275,7 @@
     document.getElementById('me').onchange = function () {
       if (!self.TZTrack) return;
       TZTrack.setExcluded(this.checked);
+      markGroup(this.checked);
       try { localStorage.setItem('tz-notrack-auto', this.checked ? 'on' : 'off'); } catch (e) {}
       setTimeout(load, 600);
     };
