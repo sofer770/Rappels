@@ -1260,6 +1260,8 @@
       else if (a.action === 'snooze') { S.snooze(r, Date.now(), state.settings.snoozeMin || 10); save(r); toast('נדחה ל-' + whenLabel(r.snoozeUntil)); }
       else { fired[r.id + ':' + d.t] = 1; if (!alarmOpen) showAlarm({ rid: r.id, t: d.t || Date.now(), occ: d.occ || d.t, title: S.titleFor(r, d.occ || d.t || Date.now()), kind: d.kind || 'main' }); }
     });
+    // גרסה חדשה שדורשת התקנה (נדיר: רק כשמשתנה החלק המקומי של האפליקציה)
+    window.addEventListener('tz:apk-update', function () { toast('יש גרסה חדשה של האפליקציה', 'להורדה', function () { location.href = NAT.apkUrl; }); });
     window.addEventListener('tz:remote-changed', function () { DB.all().then(function (l) { state.list = l; rebuildJobs(); render(); DB.sync(); }); });
     refreshBanner();
     if (NAT) setTimeout(function () { if (!locked) openSetup(true); }, 900);
