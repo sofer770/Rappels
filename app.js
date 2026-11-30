@@ -145,7 +145,7 @@
       '<div class="body" data-act="edit"><div class="title">' + (r.type === 'birthday' ? '🎂 ' : '') + esc(r.title || 'ללא כותרת') + '</div><div class="meta">' + meta.join('') + '</div></div>' +
       '<span class="tz-voice-badge" data-id="' + esc(r.id) + '"' + (r.voiceId ? ' data-voice-id="' + esc(r.voiceId) + '"' : '') + '></span>' +
       (r.image ? '<img class="thumb" src="' + r.image + '" alt="" data-act="edit">' : '') +
-      (!r.done ? '<div class="acts"><button class="mini" data-act="snoozemenu" aria-label="דחייה">' + ic('zz') + '</button></div>' : '') +
+      '<div class="acts">' + (!r.done ? '<button class="mini" data-act="snoozemenu" aria-label="דחייה">' + ic('zz') + '</button>' : '') + '<button class="mini del" data-act="del" aria-label="מחיקה">' + ic('trash') + '</button></div>' +
       '</div>';
   }
 
@@ -169,7 +169,7 @@
   function renderHome() {
     var now = Date.now(), all = sorted(function (r) { return !r.done; });
     var overdue = all.filter(function (x) { return x.st.state === 'overdue'; });
-    var active = all.filter(function (x) { return x.st.state !== 'overdue' && x.st.at && x.st.state !== 'paused' && x.st.state !== 'ended'; });
+    var active = all.filter(function (x) { return x.st.state !== 'overdue' && x.st.at && x.st.at > now && x.st.state !== 'paused' && x.st.state !== 'ended' && x.st.state !== 'acked'; });
     var today = active.filter(function (x) { return dayDiff(x.st.at) === 0; });
     var tomorrow = active.filter(function (x) { return dayDiff(x.st.at) === 1; });
     var week = active.filter(function (x) { var d = dayDiff(x.st.at); return d > 1 && d < 7; });
@@ -209,8 +209,8 @@
     var u = all.filter(function (x) { return x.st.state !== 'overdue' && x.st.at && dayDiff(x.st.at) > 0 && x.st.state !== 'paused'; });
     var rec = all.filter(function (x) { return S.isRecurring(x.r) && x.st.state !== 'paused'; });
     var lc = all.filter(function (x) { return x.st.state === 'location'; });
-    var p = all.filter(function (x) { return x.st.state === 'paused' || x.st.state === 'ended' || (!x.st.at && x.st.state !== 'location'); });
-    h += section('באיחור', o, 'red') + section('היום', t) + section('בהמשך', u) + section('📍 לפי מקום', lc) + section('מושהות והסתיימו', p);
+    var p = all.filter(function (x) { return x.st.state === 'paused' || x.st.state === 'ended' || x.st.state === 'acked' || (x.st.at && x.st.state !== 'overdue' && dayDiff(x.st.at) < 0) || (!x.st.at && x.st.state !== 'location'); });
+    h += section('באיחור', o, 'red') + section('היום', t) + section('בהמשך', u) + section('📍 לפי מקום', lc) + section('מושהות ושעבר זמנן', p);
     if (!all.length) h += '<div class="empty"><div class="big">📝</div>' + (state.q ? 'לא נמצאו תזכורות' : 'אין תזכורות פעילות') + '</div>';
     else if (rec.length) h += '<div class="small" style="text-align:center;margin-top:10px">' + rec.length + ' תזכורות חוזרות פעילות</div>';
     return h;
@@ -296,6 +296,7 @@
         return;
       }
       if (act.dataset.act === 'snoozemenu') return snoozeMenu(r, act);
+      if (act.dataset.act === 'del') return askDelete(r);
     }
     if (go) {
       var g = go.dataset.go;
@@ -315,6 +316,13 @@
     if (cal) { var m = state.calMonth; state.calMonth = new Date(m.getFullYear(), m.getMonth() + (+cal.dataset.cal), 1); render(); return; }
     var day = e.target.closest('[data-day]');
     if (day) { state.calSel = day.dataset.day; var dd = S.parseLocal(day.dataset.day + 'T00:00'); if (dd.getMonth() !== state.calMonth.getMonth()) state.calMonth = new Date(dd.getFullYear(), dd.getMonth(), 1); render(); }
+  }
+  // מחיקה מהרשימה, גם לפני שהגיע הזמן. אפשר לבטל מיד אחרי.
+  function askDelete(r) {
+    if (!confirm('למחוק את התזכורת "' + (r.title || 'ללא כותרת') + '"?')) return;
+    var copy = JSON.parse(JSON.stringify(r));
+    closeNotif(r.id); remove(r);
+    toast('נמחק', 'ביטול', function () { save(copy); });
   }
   function setTab(t) { state.tab = t; render(); window.scrollTo(0, 0); }
 
@@ -385,8 +393,10 @@
       if (!bd) {
         h += '<div class="chips">' + [['10m', 'בעוד 10 דק׳'], ['30m', 'בעוד חצי שעה'], ['1h', 'בעוד שעה'], ['eve', 'הערב 20:00'], ['tm8', 'מחר 08:00'], ['tm9', 'מחר 09:00'], ['wk', 'בעוד שבוע']].map(function (q) { return '<button type="button" class="chip" data-quick="' + q[0] + '">' + q[1] + '</button>'; }).join('') + '</div>';
       }
-      h += '<div class="row"><div class="field"><label for="f-date">' + (bd ? 'תאריך לידה' : 'תאריך') + '</label><input class="input" type="date" id="f-date" value="' + date + '"></div><div class="field"><label for="f-time">' + (bd ? 'שעת התזכורת' : 'שעה') + '</label><input class="input" type="time" id="f-time" value="' + time + '"></div></div>';
+      h += '<div class="row"><div class="field"><label for="f-date">' + (bd ? 'תאריך לידה' : 'תאריך') + '</label><input class="input" type="date" id="f-date" value="' + date + '"' + (bd ? '' : ' min="' + (new Date().getFullYear() - 1) + '-01-01" max="' + (new Date().getFullYear() + 50) + '-12-31"') + '></div><div class="field"><label for="f-time">' + (bd ? 'שעת התזכורת' : 'שעה') + '</label><input class="input" type="time" id="f-time" value="' + time + '"></div></div>';
       h += '<div class="heb-note">' + esc(H.date(base).full) + '</div>';
+      var yNow = new Date().getFullYear();
+      if (!bd && base.getFullYear() < yNow - 1) h += '<div class="warn-year">⚠️ השנה כאן היא ' + base.getFullYear() + '. <button type="button" class="btn primary" data-x="fixyear">לתקן לשנת ' + fixYear(base).getFullYear() + '</button></div>';
       if (bd) {
         h += '<label class="switch"><span>שנת הלידה ידועה (לחישוב גיל)</span><input type="checkbox" id="f-byear"' + (e.birthYear ? ' checked' : '') + '></label>';
         h += '<label class="switch"><span>לפי התאריך העברי</span><input type="checkbox" id="f-hebbd"' + (rep.kind === 'hebYearly' ? ' checked' : '') + '></label>';
@@ -475,9 +485,10 @@
       if (x === 'close') return closeSheet();
       if (x === 'preview') { SND.unlock(); SND.play($('#f-sound', form).value || state.settings.sound, state.settings.volume); return; }
       if (x === 'addst') { readForm(); e.subtasks = e.subtasks || []; e.subtasks.push({ id: DB.rid(8), text: '', done: false }); draw(); var l = $$('[data-stt]', form); if (l.length) l[l.length - 1].focus(); return; }
+      if (x === 'fixyear') { readForm(); e.start = S.fmtLocal(fixYear(S.parseLocal(e.start))); draw(); return; }
       if (x === 'rmimg') { readForm(); e.image = null; draw(); return; }
       if (x === 'dictate') { dictate(function (txt) { var p = parseQuick(txt); var inp = $('#f-title', form); if (p.matched && e.type !== 'birthday') { readForm(); e.title = p.title; e.start = p.start; if (p.repeat) e.repeat = Object.assign(e.repeat, p.repeat); draw(); } else inp.value = (inp.value ? inp.value + ' ' : '') + txt; }, b); return; }
-      if (x === 'del') { if (!confirm('למחוק את התזכורת?')) return; var orig = findR(e.id); closeSheet(); if (orig) { remove(orig); toast('נמחק', 'ביטול', function () { save(orig); }); } return; }
+      if (x === 'del') { if (!confirm('למחוק את התזכורת?')) return; var orig = findR(e.id); closeSheet(); if (orig) { closeNotif(orig.id); remove(orig); toast('נמחק', 'ביטול', function () { save(orig); }); } return; }
       if (x === 'dup') { readForm(); var c = JSON.parse(JSON.stringify(e)); c.id = DB.rid(16); c.title = e.title + ' (עותק)'; c.done = false; c.history = []; c.ackedUntil = 0; c.snoozeUntil = null; closeSheet(); openEditor(null, c); return; }
       if (x === 'gcal') { readForm(); window.open(gcalLink(e), '_blank', 'noopener'); return; }
       if (x === 'share') { readForm(); shareReminder(e); return; }
@@ -502,6 +513,12 @@
     }
     draw();
     if (isNew && e.type !== 'birthday') setTimeout(function () { var t = $('#f-title', form); if (t && !t.value) t.focus(); }, 150);
+  }
+  // אותו יום וחודש, בשנה הקרובה שבה התאריך עוד לא עבר
+  function fixYear(d) {
+    var n = new Date(d.getTime()); n.setFullYear(new Date().getFullYear());
+    if (n.getTime() < Date.now() - DAY) n.setFullYear(n.getFullYear() + 1);
+    return n;
   }
   function applyQuick(e, q) {
     var d = new Date(), p;
@@ -905,9 +922,18 @@
     try { var c = await g0Sync.create(); $('#sync-code', w).textContent = c.slice(0, 3) + ' ' + c.slice(3); }
     catch (e) { $('#sync-code', w).textContent = '—'; toast('לא הצלחתי ליצור קוד. בדקו שיש אינטרנט ונסו שוב.'); }
   }
-  async function joinSync() {
-    var code = prompt('הקוד שמופיע במכשיר השני (6 ספרות):');
-    if (!code) return;
+  function joinSync() {
+    var w = openSheet('<h2><span class="grow">📱 יש לי קוד</span><button class="icon-btn" data-x="close">' + ic('x') + '</button></h2><form class="card" id="join-f" style="text-align:center"><p>מקלידים את 6 הספרות שמופיעות עכשיו במכשיר השני:</p><input class="input" id="join-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" style="font-size:32px;text-align:center;letter-spacing:6px;direction:ltr;margin:10px 0"><button class="btn primary block" type="submit">חיבור</button></form>');
+    w.addEventListener('click', function (e) { if (e.target.closest('[data-x="close"]')) closeSheet(); });
+    setTimeout(function () { var i = $('#join-code', w); if (i) i.focus(); }, 150);
+    $('#join-f', w).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var code = $('#join-code', w).value.replace(/\D/g, '');
+      if (code.length !== 6) { toast('צריך 6 ספרות'); return; }
+      doJoin(code);
+    });
+  }
+  async function doJoin(code) {
     toast('מתחבר...');
     try {
       var r = await g0Sync.join(code);
@@ -973,7 +999,7 @@
       if (a === 'install') { closeSheet(); doInstall(); }
       if (a === 'sync-add') showSyncCode();
       if (a === 'sync-join') joinSync();
-      if (a === 'sync-now') { toast('מסנכרן...'); var rs = await g0Sync.run(); toast(rs && rs.error ? 'הסנכרון נכשל. בדקו שיש אינטרנט.' : 'מסונכרן ✓'); }
+      if (a === 'sync-now') { toast('מסנכרן...'); var rs = await g0Sync.run(); toast(rs && rs.off ? 'המכשיר הזה לא מחובר לסנכרון' : rs && rs.error ? 'הסנכרון נכשל (' + rs.error + '). בדקו שיש אינטרנט.' : 'מסונכרן ✓' + (rs && rs.changed ? ' התקבלו עדכונים' : '')); }
       if (a === 'sync-off') { if (!confirm('לנתק את המכשיר הזה מהסנכרון? התזכורות יישארו בו.')) return; await g0Sync.leave(); closeSheet(); openSettings(); toast('המכשיר נותק מהסנכרון'); }
       if (a === 'export') exportBackup();
       if (a === 'ics') exportICS();
