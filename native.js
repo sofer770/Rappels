@@ -7,6 +7,10 @@
   var NATIVE = !!(C && C.isNativePlatform && C.isNativePlatform());
   if (!NATIVE) { g.TZNative = null; return; }
 
+  // עדכון אוטומטי: מאשרים מיד שהגרסה הנוכחית עלתה תקין (אחרת חוזרים לגרסה הקודמת)
+  var UPD = C.registerPlugin('CapacitorUpdater');
+  try { UPD.notifyAppReady(); } catch (e) {}
+
   var LN = C.registerPlugin('LocalNotifications');
   var MAX = 300; // אנדרואיד מגביל את מספר השעונים המעוררים לאפליקציה
   var SOUNDS = ['chime', 'marimba', 'dingdong', 'harp', 'birds', 'drops', 'beep', 'alarm', 'gong', 'temple', 'flute', 'piano', 'pulse', 'rise', 'kalimba', 'retro', 'none'];
@@ -115,7 +119,8 @@
 
   async function diag() {
     var inf = {}; try { inf = await DEV.info(); } catch (e) {}
-    var out = ['אפליקציית אנדרואיד' + (inf.version ? ' ' + inf.version : ''), 'התראות: ' + (await perm()), 'שעון מדויק: ' + (await exact())];
+    var lb = await localBuild();
+    var out = ['אפליקציית אנדרואיד' + (lb.version ? ' ' + lb.version : inf.version ? ' ' + inf.version : '') + ({ ready: ' (עדכון מוכן)', apk: ' (יש גרסה חדשה להורדה)' }[upd.state] || ''), 'התראות: ' + (await perm()), 'שעון מדויק: ' + (await exact())];
     try { var p = await LN.getPending(); out.push('מתוזמנות בטלפון: ' + (p.notifications || []).length); } catch (e) {}
     if (last.at) out.push('תזמון אחרון: ' + new Date(last.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }));
     if (last.error) out.push('שגיאה: ' + last.error);
@@ -145,10 +150,48 @@
 
   async function openExact() { try { await LN.changeExactNotificationSetting(); } catch (e) {} }
 
+  // ---- עדכונים בלי התקנה מחדש ----
+  // אחרי כל שינוי באתר נבנית גרסה חדשה (zip). האפליקציה מורידה אותה ברקע, והיא נכנסת לתוקף
+  // בפעם הבאה שהאפליקציה יוצאת לרקע או נפתחת מחדש. רק שינוי בחלק המקומי (Java/תוספים) דורש APK חדש.
+  var HTTP = C.registerPlugin('CapacitorHttp');
+  var REL = 'https://github.com/sofer770/Rappels/releases/download/android/';
+  var upd = { state: 'idle', local: null, remote: null };
+  async function localBuild() {
+    if (upd.local) return upd.local;
+    try { upd.local = await (await fetch('build.json', { cache: 'no-store' })).json(); } catch (e) { upd.local = {}; }
+    return upd.local;
+  }
+  var checking = null, lastCheck = 0;
+  function checkUpdate(force) {
+    if (checking) return checking;
+    if (!force && Date.now() - lastCheck < 30 * 60000) return Promise.resolve(upd);
+    lastCheck = Date.now();
+    checking = (async function () {
+      try {
+        var loc = await localBuild();
+        if (!loc.build) return (upd.state = 'dev', upd);
+        var r = await HTTP.get({ url: REL + 'www.json?t=' + Date.now(), responseType: 'json' });
+        var m = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+        upd.remote = m;
+        if (!m || !m.build || m.build <= loc.build) return (upd.state = 'latest', upd);
+        if (m.nativeHash !== loc.nativeHash) { upd.state = 'apk'; g.dispatchEvent(new CustomEvent('tz:apk-update', { detail: m })); return upd; }
+        var have = ((await UPD.list()).bundles || []).find(function (b) { return b.version === m.version && b.status !== 'error'; });
+        var b = have || await UPD.download({ url: REL + 'www.zip', version: m.version, checksum: m.sha256 });
+        await UPD.next({ id: b.id });
+        upd.state = 'ready';
+      } catch (e) { upd.state = 'error'; upd.error = String(e && e.message || e); }
+      return upd;
+    })();
+    return checking.then(function (x) { checking = null; return x; });
+  }
+  setTimeout(checkUpdate, 4000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(); });
+
   // מחליפים את הסנכרון עם השרת בתזמון מקומי
   g.Store.sync = function () { return schedule(); };
 
   g.TZNative = {
+    checkUpdate: checkUpdate, apkUrl: REL + 'tizkorot.apk',
     perm: perm, request: request, schedule: schedule, test: test, diag: diag, exact: exact, openExact: openExact, openAutostart: openAutostart, device: device, requestBattery: requestBattery, clearFor: clearFor, dictate: dictate,
     onAction: function (fn) { handler = fn; var q = pending; pending = []; q.forEach(fn); }
   };

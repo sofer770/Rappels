@@ -39,6 +39,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
       - run: cp android/app/build/outputs/apk/release/app-release.apk tizkorot.apk
+      # עדכון אוטומטי בתוך האפליקציה: אותם קבצי אתר כקובץ zip, ופרטי הגרסה ב-www.json
+      - name: Pack web update
+        run: |
+          (cd www && zip -qr ../www.zip .)
+          node -e "const fs=require('fs'),c=require('crypto');const b=JSON.parse(fs.readFileSync('www/build.json'));b.sha256=c.createHash('sha256').update(fs.readFileSync('www.zip')).digest('hex');fs.writeFileSync('www.json',JSON.stringify(b));console.log(b)"
       - uses: actions/upload-artifact@v4
         with:
           name: tizkorot-apk
@@ -49,4 +54,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view android >/dev/null 2>&1 || gh release create android --title "תזכורות לאנדרואיד" --notes "קובץ ההתקנה של אפליקציית התזכורות לאנדרואיד. מורידים את tizkorot.apk בטלפון ופותחים אותו."
-          gh release upload android tizkorot.apk --clobber
+          gh release upload android tizkorot.apk www.zip --clobber
+          gh release upload android www.json --clobber
