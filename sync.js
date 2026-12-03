@@ -8,7 +8,7 @@
   var running = null, again = false, timer = null, last = { at: 0, error: null };
 
   function post(op, body) {
-    return fetch(Store.api('group/' + op), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return fetch(Store.api(/^auth\//.test(op) ? op : 'group/' + op), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || ('http ' + r.status)); e.code = j.error; throw e; } return j; }); });
   }
   function group() { return Store.meta('group'); }
@@ -94,12 +94,56 @@
     await setGroup({ gid: r.gid, key: r.key, seq: 0, pushedAt: 0 });
     return run();
   }
-  async function leave() { await setGroup(null); }
-  async function state() { var gr = await group(); return { on: !!(gr && gr.gid), lastSync: gr && gr.lastSync, error: last.error }; }
+  async function leave() { await setGroup(null); await Store.setMeta('link', null); }
+  async function state() { var gr = await group(); return { on: !!(gr && gr.gid), lastSync: gr && gr.lastSync, error: last.error, email: gr && gr.email || '' }; }
+
+  // ---------- התחברות עם Google: לחיצה אחת בכל מכשיר, ומאז הכל מסונכרן לתמיד ----------
+  // השרת מחזיר את קבוצת הסנכרון של החשבון. אם המכשיר היה בקבוצה אחרת, כל התזכורות שלו נשלחות לקבוצה של החשבון (מיזוג, שום דבר לא נמחק).
+  async function adopt(r) {
+    var gr = await group();
+    if (gr && gr.gid === r.gid) { gr.email = r.email || gr.email || ''; await setGroup(gr); }
+    else await setGroup({ gid: r.gid, key: r.key, seq: 0, pushedAt: 0, email: r.email || '' });
+    g.dispatchEvent(new CustomEvent('tz:sync-on', { detail: { email: r.email || '' } }));
+    return run();
+  }
+  async function google(cred) {
+    var gr = await group();
+    var r = await post('auth/google', { cred: cred, gid: gr && gr.gid, key: gr && gr.key });
+    return adopt(r);
+  }
+  // בתוכנת המחשב ובאפליקציית האנדרואיד: ההתחברות נעשית בדפדפן הרגיל, והמכשיר אוסף את התוצאה לבד
+  var LINK_PAGE = 'https://tz.el-habriut.co.il/link.html';
+  async function linkStart() {
+    var n = Store.rid(32);
+    await Store.setMeta('link', { n: n, exp: Date.now() + 15 * 60000 });
+    poll();
+    return LINK_PAGE + '?n=' + encodeURIComponent(n);
+  }
+  var polling = null;
+  async function claim() {
+    var l = await Store.meta('link');
+    if (!l || !l.n) return { off: true };
+    if (l.exp < Date.now()) { await Store.setMeta('link', null); return { expired: true }; }
+    var gr = await group();
+    var r = await post('auth/claim', { nonce: l.n, gid: gr && gr.gid, key: gr && gr.key });
+    if (r.pending) return { pending: true };
+    await Store.setMeta('link', null);
+    await adopt(r);
+    return { ok: true, email: r.email };
+  }
+  function poll() {
+    if (polling) return;
+    polling = setInterval(function () {
+      if (document.visibilityState !== 'visible' && !g.TZDesktop) return;
+      claim().then(function (r) { if (!r.pending) { clearInterval(polling); polling = null; } }).catch(function () {});
+    }, 3000);
+  }
+  Store.meta('link').then(function (l) { if (l && l.n) poll(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && polling) claim().catch(function () {}); });
 
   setInterval(function () { if (document.visibilityState === 'visible') run(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') run(); });
   setTimeout(run, 1200);
 
-  g.TZSync = { run: run, create: create, join: join, leave: leave, state: state, setNoTrack: setNoTrack };
+  g.TZSync = { google: google, linkStart: linkStart, claim: claim, run: run, create: create, join: join, leave: leave, state: state, setNoTrack: setNoTrack };
 })(window);

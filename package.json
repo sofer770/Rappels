@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/schedule.test.mjs && node test/push.test.mjs",
+    "test": "node test/schedule.test.mjs && node test/push.test.mjs && node test/google.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
