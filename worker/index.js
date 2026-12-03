@@ -2,6 +2,7 @@
 // כל המידע נשמר ב-Durable Object אחד (SQLite). שעון מעורר (alarm) מעיר אותו בדיוק בזמן ההתראה הבאה,
 // ו-cron כל דקה הוא גיבוי.
 import { generateVapid, sendPush } from './push.js';
+import { verifyGoogle } from './google.js';
 import { initStats, hit, bump, checkPw, setPw, report, prune, resetStats } from './stats.js';
 
 const CORS = {
@@ -40,9 +41,11 @@ export default {
   }
 };
 
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function rid(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map((x) => ABC[x % 62]).join(''); }
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_JOBS = 400;
-const SERVER_VERSION = '2026-11-30a'; // מאפשר לבדוק שהשרת באמת עודכן
+const SERVER_VERSION = '2026-12-03a'; // מאפשר לבדוק שהשרת באמת עודכן
 
 export class Hub {
   constructor(state, env) {
@@ -61,6 +64,10 @@ export class Hub {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, gid TEXT, exp INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (gid TEXT, id TEXT, data TEXT, updated INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (gid, id))`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS items_s ON items(gid, seq)`);
+    // התחברות עם Google: חשבון (טביעת אצבע של המזהה ב-Google) -> קבוצת סנכרון
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (acc TEXT PRIMARY KEY, gid TEXT, created INTEGER, seen INTEGER)`);
+    // מסירה מהדפדפן לתוכנה/אפליקציה: מזהה חד-פעמי אקראי שהמכשיר יצר -> החשבון שנכנס בדפדפן
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS links (nonce TEXT PRIMARY KEY, acc TEXT, email TEXT, exp INTEGER)`);
     initStats(this.sql);
   }
 
@@ -163,6 +170,61 @@ export class Hub {
     return json({ error: 'not_found' }, 404);
   }
 
+  // ---------- התחברות עם Google ----------
+  clientIds() {
+    return String((this.env && this.env.GOOGLE_CLIENT_ID) || '').split(/[\s,]+/).filter(Boolean);
+  }
+  async accOf(token) {
+    const ids = this.clientIds();
+    if (!ids.length) { const e = new Error('no_client'); e.code = 'no_client'; throw e; }
+    const g = await verifyGoogle(token, ids);
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tz-acc:' + g.sub));
+    return { acc: [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''), email: g.email };
+  }
+  // מחזיר את קבוצת הסנכרון של החשבון. חשבון חדש מאמץ את הקבוצה שהמכשיר כבר נמצא בה (אם יש), אחרת נוצרת חדשה.
+  bindAccount(acc, gid, key) {
+    const now = Date.now();
+    const row = this.sql.exec('SELECT gid FROM accounts WHERE acc = ?', acc).toArray();
+    if (row.length) {
+      const g = this.sql.exec('SELECT gid, key FROM groups WHERE gid = ?', row[0].gid).toArray();
+      if (g.length) {
+        this.sql.exec('UPDATE accounts SET seen = ? WHERE acc = ?', now, acc);
+        this.sql.exec('UPDATE groups SET seen = ? WHERE gid = ?', now, g[0].gid);
+        return { gid: g[0].gid, key: g[0].key };
+      }
+    }
+    let out;
+    if (gid && this.groupAuth(gid, key)) out = { gid, key };
+    else {
+      out = { gid: rid(22), key: rid(32) };
+      this.sql.exec('INSERT INTO groups (gid, key, created, seen) VALUES (?, ?, ?, ?)', out.gid, out.key, now, now);
+    }
+    this.sql.exec('INSERT OR REPLACE INTO accounts (acc, gid, created, seen) VALUES (?, ?, ?, ?)', acc, out.gid, now, now);
+    return out;
+  }
+  async auth2(op, b) {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM links WHERE exp < ?', now);
+    if (op === 'google') {
+      const a = await this.accOf(b.cred);
+      // נכנסו בדפדפן בשביל תוכנה/אפליקציה אחרת: שומרים עד שהיא תאסוף
+      if (b.nonce) {
+        if (!ID_RE.test(b.nonce)) return json({ error: 'bad' }, 400);
+        this.sql.exec('INSERT OR REPLACE INTO links (nonce, acc, email, exp) VALUES (?, ?, ?, ?)', b.nonce, a.acc, a.email, now + 15 * 60000);
+        return json({ ok: true, handoff: true, email: a.email });
+      }
+      return json({ ok: true, email: a.email, ...this.bindAccount(a.acc, b.gid, b.key) });
+    }
+    if (op === 'claim') {
+      if (!ID_RE.test(b.nonce || '')) return json({ error: 'bad' }, 400);
+      const r = this.sql.exec('SELECT acc, email FROM links WHERE nonce = ?', b.nonce).toArray();
+      if (!r.length) return json({ ok: true, pending: true });
+      this.sql.exec('DELETE FROM links WHERE nonce = ?', b.nonce);
+      return json({ ok: true, email: r[0].email, ...this.bindAccount(r[0].acc, b.gid, b.key) });
+    }
+    return json({ error: 'not_found' }, 404);
+  }
+
   async fetch(req) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/^\/api\//, '');
@@ -184,6 +246,10 @@ export class Hub {
       const body = JSON.parse(text || '{}');
 
       if (path.startsWith('group/')) return this.group(path.slice(6), body);
+      if (path.startsWith('auth/')) {
+        try { return await this.auth2(path.slice(5), body); }
+        catch (e) { return json({ error: typeof e.code === 'string' ? e.code : 'auth', detail: String(e && e.message || e) }, e.code === 'no_client' ? 503 : 403); }
+      }
 
       // ---------- סטטיסטיקה ----------
       if (path === 'hit') {

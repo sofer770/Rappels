@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>חיבור לסנכרון - תזכורות</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root { --bg: #f4f5fb; --card: #fff; --text: #1b1d2e; --muted: #5b5f7a; --accent: #4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f1020; --card: #1a1b30; --text: #eef0ff; --muted: #a3a7c7; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, "Segoe UI", Arial, sans-serif; padding: 16px; }
+  .card { background: var(--card); border-radius: 20px; padding: 28px 22px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 6px 30px rgba(0,0,0,.08); }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { font-size: 1.35em; margin: 12px 0 6px; }
+  p { color: var(--muted); margin: 8px 0; }
+  #gbtn { display: flex; justify-content: center; min-height: 48px; margin: 18px 0 8px; }
+  .ok { font-size: 3em; }
+  .err { color: #c0262d; }
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="card" id="box">
+  <img src="logo.png" alt="">
+  <h1>חיבור המכשיר לסנכרון</h1>
+  <p>בוחרים את חשבון Google שלכם. אחרי זה חוזרים לאפליקציית התזכורות, והחיבור יופיע שם לבד.</p>
+  <div id="gbtn"></div>
+  <p id="msg" style="font-size:.9em">כתובת האימייל לא נשמרת בשרת.</p>
+</div>
+<script>
+(function () {
+  var n = new URLSearchParams(location.search).get('n') || '';
+  var box = document.getElementById('box'), msg = document.getElementById('msg');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(n)) { msg.className = 'err'; msg.textContent = 'הקישור לא תקין. פתחו את ההתחברות מתוך האפליקציה.'; return; }
+  if (!self.TZ_GOOGLE) { msg.className = 'err'; msg.textContent = 'ההתחברות עם Google עוד לא הופעלה.'; return; }
+  var api = (self.TZ_API || '') + '/api/auth/google';
+  function done(cred) {
+    msg.textContent = 'מתחבר...';
+    fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cred: cred, nonce: n }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error(j.error || 'err');
+        box.innerHTML = '<div class="ok">✅</div><h1>מחובר!</h1><p>אפשר לסגור את הדף הזה ולחזור לאפליקציית התזכורות.<br>מעכשיו התזכורות מסתנכרנות לבד עם כל המכשירים שלכם.</p>';
+      })
+      .catch(function () { msg.className = 'err'; msg.textContent = 'ההתחברות נכשלה. בדקו שיש אינטרנט ונסו שוב.'; });
+  }
+  var sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = function () {
+    google.accounts.id.initialize({ client_id: self.TZ_GOOGLE, callback: function (r) { done(r.credential); } });
+    google.accounts.id.renderButton(document.getElementById('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'he' });
+    google.accounts.id.prompt();
+  };
+  sc.onerror = function () { msg.className = 'err'; msg.textContent = 'לא הצלחתי לטעון את Google. בדקו שיש אינטרנט ורעננו.'; };
+  document.head.appendChild(sc);
+})();
+</script>
+</body>
+</html>

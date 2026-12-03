@@ -7,6 +7,8 @@
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*", "/sw.js", "/", "/index.html"] },
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  // מזהה הלקוח של "התחברות עם Google" (ציבורי, לא סוד). השרת מקבל רק אסימונים שהונפקו למזהה הזה.
+  "vars": { "GOOGLE_CLIENT_ID": "63006742169-fv4bd6mv6vrssd6tp0o0ojb479quvpjj.apps.googleusercontent.com" },
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

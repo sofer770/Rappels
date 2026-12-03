@@ -858,7 +858,20 @@
     var st = await pushState(), b = $('#notif-banner');
     pushActive = st === 'on';
     var msg = { off: 'כדי שהתזכורות יקפצו גם כשהאפליקציה סגורה, צריך להפעיל התראות.', 'ios-install': 'באייפון ההתראות עובדות רק אחרי התקנה למסך הבית.', denied: 'ההתראות חסומות בדפדפן. כדי לקבל תזכורות כשהאפליקציה סגורה, אשרו התראות בהגדרות האתר.' }[st];
-    if (!msg) { b.hidden = true; return; }
+    if (!msg) {
+      // הצעה לסנכרון עם המכשירים האחרים (פעם אחת, אפשר לסגור)
+      var sy = g0Sync && window.TZ_GOOGLE ? await g0Sync.state() : null, nudged = false;
+      try { nudged = !!localStorage.getItem('tz-sync-nudge'); } catch (e) {}
+      if (sy && !sy.on && !nudged) {
+        b.hidden = false;
+        b.innerHTML = '<span>📱</span><div class="grow">לראות את אותן תזכורות במחשב ובפלאפון? מתחברים פעם אחת עם Google בכל מכשיר, וזה מסתנכרן לבד.<div class="gbtn" id="gbtn-b" style="margin-top:8px"></div></div><button class="icon-btn" id="b-nudge-x" aria-label="לא עכשיו">' + ic('x') + '</button>';
+        renderGoogle($('#gbtn-b'));
+        $('#b-nudge-x').onclick = function () { try { localStorage.setItem('tz-sync-nudge', '1'); } catch (e) {} b.hidden = true; };
+        $('#gbtn-b').addEventListener('click', function (e) { if (e.target.closest('[data-s="g-link"]')) googleLink(); });
+        return;
+      }
+      b.hidden = true; return;
+    }
     b.hidden = false;
     b.innerHTML = '<span style="color:var(--accent)">' + ic('bell') + '</span><div class="grow">' + msg + '</div>' + (st === 'off' ? '<button class="btn primary" id="b-enable">הפעלה</button>' : st === 'ios-install' ? '<button class="btn primary" id="b-ios">איך מתקינים?</button>' : st === 'denied' ? '<button class="btn primary" id="b-den">איך מאשרים?</button>' : '');
     var en = $('#b-enable'); if (en) en.onclick = function () { enablePush(); };
@@ -937,6 +950,44 @@
       closeSheet(); toast('מחובר ✓ התזכורות מסונכרנות'); openSettings();
     } catch (e) { toast(e && e.code === 'code' ? 'הקוד לא נכון או שפג תוקפו. בקשו קוד חדש במכשיר השני.' : 'החיבור נכשל. בדקו שיש אינטרנט ונסו שוב.'); }
   }
+  // ---------- התחברות עם Google ----------
+  // באתר: כפתור Google רגיל. בתוכנת המחשב, באפליקציית האנדרואיד ובאייפון (מותקן): נפתח הדפדפן הרגיל להתחברות,
+  // והאפליקציה מקבלת את החיבור לבד כשחוזרים אליה.
+  var G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l8 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-8-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.2 1.5-5 2.4-8.5 2.4-6.2 0-11.5-4.1-13.4-9.8l-8 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+  function gDirect() { return !NAT && !DESK && !(isIOS() && standalone()); }
+  var gsiP = null;
+  function loadGsi() {
+    if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+    if (!gsiP) gsiP = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = function () { gsiP = null; rej(new Error('gsi')); }; document.head.appendChild(sc); });
+    return gsiP;
+  }
+  function gFallback(el) { el.innerHTML = '<button class="btn primary g-btn" data-s="g-link">' + G_LOGO + ' התחברות עם Google</button>'; }
+  async function renderGoogle(el) {
+    if (!gDirect()) return gFallback(el);
+    try {
+      await loadGsi();
+      google.accounts.id.initialize({ client_id: window.TZ_GOOGLE, auto_select: false, callback: function (r) { googleDone(g0Sync.google(r.credential)); } });
+      google.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'he', width: 280 });
+    } catch (e) { gFallback(el); }
+  }
+  async function googleDone(p) {
+    toast('מתחבר...');
+    try { var r = await p; if (r && r.error) throw new Error(r.error); }
+    catch (e) { toast('ההתחברות נכשלה. בדקו שיש אינטרנט ונסו שוב.'); }
+  }
+  async function googleLink() {
+    try {
+      var url = await g0Sync.linkStart();
+      window.open(url, '_blank');
+      toast('נפתח הדפדפן: בוחרים שם את חשבון Google וחוזרים לכאן. החיבור יופיע לבד.');
+    } catch (e) { toast('לא הצלחתי לפתוח את הדפדפן. נסו שוב.'); }
+  }
+  window.addEventListener('tz:sync-on', function (e) {
+    toast('מחובר ✓ התזכורות מסתנכרנות לבד עם כל המכשירים שלך');
+    if ($('#gbtn')) { closeSheet(); openSettings(); }
+    refreshBanner();
+  });
+
   async function openSettings() {
     var st = state.settings, ps = await pushState(), dev = await DB.meta('device');
     var pushTxt = { on: NAT ? '✅ פעילות. התזכורות מתוזמנות בטלפון עצמו ויקפצו גם כשהאפליקציה סגורה, גם בלי אינטרנט.' : DESK ? '✅ הכל מוכן. התוכנה רצה ברקע (סמל הפעמון ליד השעון) ותקפיץ חלון גדול בזמן, גם כשסוגרים את החלון.' : '✅ פעילות. התזכורות יקפצו גם כשהאפליקציה סגורה.', off: 'כבויות.', denied: '⛔ חסומות בדפדפן. צריך לאשר בהגדרות האתר (סמל המנעול ליד הכתובת).', 'ios-install': 'באייפון צריך קודם להתקין את האפליקציה למסך הבית.', unsupported: 'הדפדפן הזה לא תומך בהתראות.', 'no-server': '⚠️ פעילות רק כשהאפליקציה פתוחה (שרת ההתראות לא זמין).' }[ps];
@@ -962,9 +1013,23 @@
       '<label class="switch"><span>הצגת תאריך עברי וחגים</span><input type="checkbox" id="s-heb"' + (st.showHeb ? ' checked' : '') + '></label></div>';
     h += '<div class="card"><h3>' + ic('lock') + ' נעילה בקוד</h3>' + (st.pinHash ? '<p>✅ האפליקציה נעולה בקוד.</p><div class="row"><div class="field"><label for="s-lockafter">לנעול אחרי</label><select class="input" id="s-lockafter">' + opts([[0, 'מיד'], [1, 'דקה'], [5, '5 דקות'], [15, 'רבע שעה'], [60, 'שעה']], st.lockAfter) + '</select></div></div><div class="row"><button class="btn" data-s="pin">שינוי קוד</button><button class="btn danger" data-s="nopin">ביטול נעילה</button></div>' : '<p class="small">קוד של 4 עד 8 ספרות שיידרש בכל פתיחה.</p><button class="btn" data-s="pin">הגדרת קוד</button>') + '</div>';
     var sy = g0Sync ? await g0Sync.state() : null;
-    if (sy) h += '<div class="card"><h3>📱 סנכרון בין מכשירים</h3>' + (sy.on
-      ? '<p>✅ מחובר באופן קבוע. תזכורות שמוסיפים כאן מופיעות גם במכשירים המחוברים.' + (sy.lastSync ? ' <span class="small">(עדכון אחרון: ' + esc(whenLabel(sy.lastSync)) + ')</span>' : '') + '</p><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-s="sync-add">חיבור מכשיר נוסף</button><button class="btn" data-s="sync-join">יש לי קוד</button><button class="btn" data-s="sync-now">סנכרון עכשיו</button><button class="btn danger" data-s="sync-off">ניתוק</button></div><p class="small">אם במכשיר השני מופיעות תזכורות אחרות: מבקשים שם קוד ("חיבור מכשיר נוסף"), וכאן לוחצים "יש לי קוד". שום תזכורת לא נמחקת, הכל מתמזג.</p>'
-      : '<p class="small">כדי לראות את אותן תזכורות במחשב ובטלפון: לוחצים כאן "חיבור מכשיר" ומקבלים קוד, ובמכשיר השני לוחצים "יש לי קוד" ומקלידים אותו.</p><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-s="sync-add">חיבור מכשיר</button><button class="btn" data-s="sync-join">יש לי קוד</button></div>') + '</div>';
+    if (sy) {
+      var gOk = !!window.TZ_GOOGLE;
+      var codeBtns = '<div class="row" style="flex-wrap:wrap"><button class="btn' + (gOk ? '' : ' primary') + '" data-s="sync-add">' + (sy.on ? 'חיבור מכשיר נוסף בקוד' : 'חיבור מכשיר בקוד') + '</button><button class="btn" data-s="sync-join">יש לי קוד</button></div>';
+      h += '<div class="card"><h3>📱 סנכרון בין מכשירים</h3>';
+      if (sy.on) {
+        h += '<p>✅ ' + (sy.email ? 'מחובר לחשבון Google <b dir="ltr">' + esc(sy.email) + '</b>. כל מכשיר שנכנס לאותו חשבון מסונכרן לבד, לתמיד.' : 'מחובר באופן קבוע. תזכורות שמוסיפים כאן מופיעות גם במכשירים המחוברים.') +
+          (sy.lastSync ? ' <span class="small">(עדכון אחרון: ' + esc(whenLabel(sy.lastSync)) + ')</span>' : '') + '</p>';
+        if (gOk && !sy.email) h += '<p class="small">כדי שמכשירים נוספים יתחברו בלי קוד: מתחברים כאן פעם אחת עם Google, ובשאר המכשירים לוחצים על אותו כפתור.</p><div class="gbtn" id="gbtn"></div>';
+        h += '<div class="row" style="flex-wrap:wrap"><button class="btn" data-s="sync-now">סנכרון עכשיו</button><button class="btn danger" data-s="sync-off">ניתוק</button></div>';
+      } else if (gOk) {
+        h += '<p>לוחצים פעם אחת בכל מכשיר (מחשב ופלאפון) ובוחרים את אותו חשבון Google. מאז התזכורות מסתנכרנות לבד, לתמיד, בלי קודים.</p><div class="gbtn" id="gbtn"></div><p class="small">שום תזכורת לא נמחקת: מה שיש בכל מכשיר מתמזג. כתובת האימייל לא נשמרת בשרת.</p>';
+      } else {
+        h += '<p class="small">כדי לראות את אותן תזכורות במחשב ובטלפון: לוחצים כאן "חיבור מכשיר" ומקבלים קוד, ובמכשיר השני לוחצים "יש לי קוד" ומקלידים אותו.</p>';
+      }
+      h += gOk ? '<details class="small" style="margin-top:10px"><summary>דרך אחרת: חיבור עם קוד</summary>' + codeBtns + '</details>' : codeBtns;
+      h += '</div>';
+    }
     h += '<div class="card"><h3>' + ic('download') + ' גיבוי והעברה למכשיר חדש</h3><p class="small">התזכורות נשמרות במכשיר הזה. כדי להעביר למכשיר אחר: שומרים קובץ גיבוי, שולחים אותו לעצמכם (מייל, וואטסאפ, Drive) ופותחים אותו בשחזור במכשיר החדש.</p>' +
       '<div class="row" style="flex-wrap:wrap"><button class="btn primary" data-s="export">' + ic('download') + ' שמירת גיבוי</button><label class="btn">' + ic('upload') + ' שחזור מגיבוי<input type="file" accept=".json,application/json" id="s-import" hidden></label><button class="btn" data-s="ics">' + ic('cal') + ' ייצוא ליומן (Google / Outlook)</button></div>' +
       (st.lastBackup ? '<p class="small">גיבוי אחרון: ' + esc(whenLabel(st.lastBackup)) + '</p>' : '') + '</div>';
@@ -977,6 +1042,7 @@
       (window.TZTrack ? '<label class="row small" style="gap:8px;margin:8px 0"><input type="checkbox" id="notrack"' + (TZTrack.excluded() ? ' checked' : '') + '> אני המנהל: לא לספור את המכשירים שלי בסטטיסטיקת השימוש</label>' : '') +
       '<button class="btn danger" data-s="reset">מחיקת כל הנתונים</button></details>';
     var s = openSheet(h);
+    var gb = $('#gbtn', s); if (gb) renderGoogle(gb);
     diagnostics().then(function (t) { var d = $('#diag', s); if (d) d.textContent = t; });
     s.addEventListener('click', async function (e) {
       if (e.target.closest('[data-x="close"]')) return closeSheet();
@@ -999,6 +1065,7 @@
       if (a === 'autostart' && NAT) NAT.openAutostart();
       if (a === 'setup' && NAT) openSetup(false);
       if (a === 'install') { closeSheet(); doInstall(); }
+      if (a === 'g-link') googleLink();
       if (a === 'sync-add') showSyncCode();
       if (a === 'sync-join') joinSync();
       if (a === 'sync-now') { toast('מסנכרן...'); var rs = await g0Sync.run(); toast(rs && rs.off ? 'המכשיר הזה לא מחובר לסנכרון' : rs && rs.error ? 'הסנכרון נכשל (' + rs.error + '). בדקו שיש אינטרנט.' : 'מסונכרן ✓' + (rs && rs.changed ? ' התקבלו עדכונים' : '')); }
