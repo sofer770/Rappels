@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>סטטיסטיקה - תזכורות</title>
+<title>נתוני שימוש - תזכורות</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#4f46e5">
 <link rel="icon" type="image/png" href="../icon-192.png">
@@ -35,43 +35,41 @@
   .login .btn { width: 100%; padding: 12px; font-size: 17px; }
   .login label { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
   .err { color: var(--rose); font-size: 14px; min-height: 21px; margin-top: 8px; }
-  .seg { display: inline-flex; background: var(--track); border-radius: 12px; padding: 3px; gap: 2px; margin-bottom: 14px; flex-wrap: wrap; }
-  .seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; }
-  .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .note { border-radius: 12px; padding: 10px 14px; font-size: 14px; margin: 0 0 14px; }
+  .note.ok { background: color-mix(in srgb, var(--accent-2) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent-2) 35%, transparent); }
+  .note.warn { background: color-mix(in srgb, var(--warm) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--warm) 40%, transparent); }
+  .note button { margin-inline-start: 8px; }
+  h2 { font-size: 17px; margin: 22px 0 10px; font-weight: 800; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
-  .kpi .l { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; }
-  .kpi .l i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-  .kpi .v { font-size: 32px; font-weight: 800; line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .kpi .s { color: var(--muted); font-size: 13px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-  .grid .wide { grid-column: 1 / -1; }
-  .charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .chart .t { font-size: 14px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
-  .chart .t b { color: var(--text); }
-  .bars { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line); direction: ltr; }
-  .bars div { flex: 1; background: var(--c); border-radius: 3px 3px 0 0; min-height: 0; }
-  .bars div.z { background: var(--track); height: 2px !important; }
-  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; direction: ltr; }
-  .rows { display: grid; gap: 9px; }
-  .row .top { display: flex; justify-content: space-between; font-size: 15px; gap: 8px; }
-  .row .top span:last-child { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-  .row .top b { color: var(--text); font-weight: 700; }
-  .track { height: 8px; background: var(--track); border-radius: 99px; margin-top: 4px; overflow: hidden; }
-  .track div { height: 100%; background: var(--c, var(--accent)); border-radius: 99px; }
-  .empty { color: var(--muted); font-size: 14px; }
-  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .mini div { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
-  .mini b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .mini span { color: var(--muted); font-size: 13px; }
-  .notes { color: var(--muted); font-size: 14px; margin: 0; padding-inline-start: 20px; }
-  .notes li { margin: 4px 0; }
-  .foot { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .kpi .v { font-size: 30px; font-weight: 800; line-height: 1.15; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .kpi .l { font-weight: 700; font-size: 15px; }
+  .kpi .s { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .tbl { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { background: var(--track); color: var(--muted); font-weight: 600; font-size: 13px; text-align: start; padding: 9px 12px; white-space: nowrap; }
+  td { padding: 9px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+  td.num, th.num { text-align: center; }
+  tr.today td { background: color-mix(in srgb, var(--accent) 9%, var(--card)); font-weight: 600; }
+  .hot { color: var(--rose); font-weight: 700; }
+  .bar { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-start; }
+  .bar i { display: inline-block; height: 7px; min-width: 3px; background: var(--accent); border-radius: 99px; }
+  .bar.big i { width: 110px; background: var(--track); position: relative; overflow: hidden; }
+  .bar.big i b { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 99px; }
+  .src-name { white-space: normal; min-width: 160px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 12px; }
+  .how { color: var(--muted); font-size: 13px; margin: 18px 0 0; line-height: 1.7; }
+  .foot { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .foot a { color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; }
   @media (max-width: 760px) {
     .kpis { grid-template-columns: 1fr 1fr; }
-    .grid, .charts { grid-template-columns: 1fr; }
-    .kpi .v { font-size: 28px; }
-    .mini { grid-template-columns: 1fr 1fr; }
+    .kpi .v { font-size: 26px; }
+    table { font-size: 13px; }
+    th, td { padding: 8px 6px; }
+    th { font-size: 12px; }
+    .bar.big i { width: 60px; }
+    .src-name { min-width: 120px; }
   }
 </style>
 </head>
@@ -84,26 +82,16 @@
   'use strict';
   var API = (self.TZ_API || '') + '/api/';
   var root = document.getElementById('root');
-  var data = null, range = 'd30', pw = '';
+  var data = null, pw = '';
   var user = '';
   try {
     var saved = JSON.parse(localStorage.getItem('tz-stats-login') || sessionStorage.getItem('tz-stats-login') || 'null');
     if (saved) { user = saved.u || ''; pw = saved.p || ''; }
   } catch (e) {}
 
-  var KIND = { web: 'אתר בדפדפן', pwa: 'אפליקציה מהדפדפן', 'android-app': 'אפליקציית אנדרואיד', 'windows-app': 'תוכנת Windows' };
-  var OS = { android: 'אנדרואיד', ios: 'אייפון / אייפד', windows: 'Windows', mac: 'Mac', linux: 'Linux', chromeos: 'Chromebook', other: 'אחר' };
-  var DEV = { phone: 'טלפון', tablet: 'טאבלט', computer: 'מחשב' };
-  var BR = { chrome: 'Chrome', safari: 'Safari', edge: 'Edge', firefox: 'Firefox', samsung: 'דפדפן סמסונג', xiaomi: 'דפדפן שיאומי', opera: 'Opera', app: 'מתוך האפליקציה', other: 'אחר' };
-  var TGT = { android: 'קובץ לאנדרואיד', windows: 'תוכנה ל-Windows', ios: 'פתיחה באייפון' };
-  var RANGES = [['today', 'היום'], ['d7', '7 ימים'], ['d30', '30 ימים'], ['all', 'מההתחלה']];
-  var regionName = null;
-  try { regionName = new Intl.DisplayNames(['he'], { type: 'region' }); } catch (e) {}
-  function country(k) { if (!k) return 'לא ידוע'; try { return regionName ? regionName.of(k) : k; } catch (e) { return k; } }
-
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n) { return Number(n || 0).toLocaleString('he-IL'); }
-  function dmy(d) { var p = d.split('-'); return p[2] + '.' + p[1]; }
+  function dmy(d) { var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
 
   function post(path, body) {
     return fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
@@ -157,28 +145,6 @@
     });
   }
 
-  function rows(obj, labels, color) {
-    var list = Object.keys(obj || {}).map(function (k) { return [k, obj[k]]; }).filter(function (r) { return r[1] > 0; });
-    if (!list.length) return '<div class="empty">עוד אין נתונים.</div>';
-    list.sort(function (a, b) { return b[1] - a[1]; });
-    var total = list.reduce(function (s, r) { return s + r[1]; }, 0), max = list[0][1];
-    return '<div class="rows">' + list.map(function (r) {
-      var name = typeof labels === 'function' ? labels(r[0]) : (labels[r[0]] || r[0] || 'אחר');
-      return '<div class="row" style="--c:' + color + '"><div class="top"><span>' + esc(name) + '</span><span><b>' + num(r[1]) + '</b> · ' + Math.round(r[1] * 100 / total) + '%</span></div>' +
-        '<div class="track"><div style="width:' + (r[1] * 100 / max).toFixed(1) + '%"></div></div></div>';
-    }).join('') + '</div>';
-  }
-
-  function bars(key, label, color) {
-    var s = data.series, max = Math.max.apply(null, s.map(function (d) { return d[key]; }).concat([1]));
-    var total = s.reduce(function (a, d) { return a + d[key]; }, 0);
-    return '<div class="chart"><div class="t"><span>' + label + '</span><span><b>' + num(total) + '</b> ב-30 יום</span></div>' +
-      '<div class="bars" style="--c:' + color + '">' + s.map(function (d) {
-        var v = d[key];
-        return '<div' + (v ? ' style="height:' + (v * 100 / max).toFixed(1) + '%"' : ' class="z"') + ' title="' + dmy(d.day) + ': ' + v + '"></div>';
-      }).join('') + '</div><div class="axis"><span>' + dmy(s[0].day) + '</span><span>' + dmy(s[s.length - 1].day) + '</span></div></div>';
-  }
-
   // הדפדפן שבו בעל האפליקציה רואה את הסטטיסטיקה לא נספר
   var autoDone = false;
   function autoExclude() {
@@ -217,73 +183,91 @@
     }).catch(function () {});
   }
 
+  // שם המקור לתצוגה
+  function srcName(k) {
+    if (k === 'direct') return 'קישור ישיר (וואטסאפ, הודעה, מועדפים)';
+    if (k === 'app-android') return 'אפליקציית אנדרואיד (מהורדה)';
+    if (k === 'app-windows') return 'תוכנת Windows (מהורדה)';
+    if (k === '?') return 'לא ידוע (נכנסו לפני שהתחלנו לספור מקור)';
+    if (k.indexOf('tag:') === 0) return 'קישור מתויג: ' + k.slice(4);
+    if (k.indexOf('ref:') === 0) {
+      var h = k.slice(4);
+      if (/(^|\.)google\./.test(h)) return 'חיפוש בגוגל';
+      if (/facebook\.com$|fb\.com$/.test(h)) return 'פייסבוק';
+      if (/instagram\.com$/.test(h)) return 'אינסטגרם';
+      return 'האתר ' + h;
+    }
+    return k;
+  }
+  function bar(v, max) { return '<span class="bar"><i style="width:' + (max ? Math.max(3, Math.round(v * 60 / max)) : 3) + 'px"></i>' + num(v) + '</span>'; }
+
   function render() {
     autoExclude();
     setTimeout(function () { if (autoDone && self.TZTrack && TZTrack.excluded()) markGroup(true); }, 0);
-    var d = data, sv = d.server;
-    var kpi = function (label, color, val, sub) {
-      return '<div class="kpi"><div class="l"><i style="background:' + color + '"></i>' + label + '</div><div class="v">' + num(val) + '</div><div class="s">' + sub + '</div></div>';
+    var d = data, T = d.totals, D = d.todayRow;
+    var nowD = new Date(d.now);
+    var upd = nowD.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\./g, '/') + ' ' + nowD.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    var kpi = function (val, label, sub) {
+      return '<div class="kpi"><div class="v">' + num(val) + '</div><div class="l">' + label + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
     };
-    var since = d.since ? 'נספר מ-' + dmy(d.since) + '.' + d.since.slice(0, 4) : 'הספירה מתחילה עכשיו';
-    root.innerHTML =
-      '<header><img src="../logo.png" alt=""><div class="grow"><h1>סטטיסטיקה</h1><div class="sub">' + since + ' · עודכן ' + new Date(d.now).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + '</div></div>' +
-      '<button class="btn" id="refresh">רענון</button></header>' +
-      '<div class="seg" id="seg">' + RANGES.map(function (r) { return '<button data-r="' + r[0] + '" class="' + (r[0] === range ? 'on' : '') + '">' + r[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="kpis">' +
-        kpi('נכנסו (מכשירים)', 'var(--accent)', d.visitors[range], num(d.views[range]) + ' כניסות בסך הכול') +
-        kpi('הורדות', 'var(--warm)', d.downloads[range], 'לחיצות על כפתור הורדה') +
-        kpi('התקנות', 'var(--accent-2)', d.installs[range], 'הפעלה ראשונה של אפליקציה מותקנת') +
-        kpi('פעילים ב-30 יום', 'var(--rose)', d.visitors.d30, 'מכשירים שנכנסו לפחות פעם אחת') +
-      '</div>' +
-      '<div class="grid">' +
-        '<div class="card wide"><h2>30 הימים האחרונים</h2><div class="charts">' +
-          bars('visitors', 'נכנסו', 'var(--accent)') + bars('downloads', 'הורדות', 'var(--warm)') + bars('installs', 'התקנות', 'var(--accent-2)') +
-        '</div></div>' +
-        '<div class="card"><h2>התקנות לפי סוג</h2>' + rows(d.installs.byKind, KIND, 'var(--accent-2)') + '</div>' +
-        '<div class="card"><h2>הורדות לפי פלטפורמה</h2>' + rows(d.downloads.byTarget, TGT, 'var(--warm)') + '<div id="gh"></div></div>' +
-        '<div class="card"><h2>מאיזה מכשירים נכנסו</h2>' + rows(d.devices.os, OS, 'var(--accent)') + '</div>' +
-        '<div class="card"><h2>טלפון, טאבלט או מחשב</h2>' + rows(d.devices.dev, DEV, 'var(--accent)') + '</div>' +
-        '<div class="card"><h2>איך משתמשים באפליקציה</h2>' + rows(d.devices.kind, KIND, 'var(--accent-2)') + '</div>' +
-        '<div class="card"><h2>דפדפן</h2>' + rows(d.devices.br, BR, 'var(--accent)') + '</div>' +
-        '<div class="card"><h2>מדינה</h2>' + rows(d.devices.country, country, 'var(--accent)') + '</div>' +
-        '<div class="card"><h2>עמודים</h2>' + rows(d.pages, { app: 'האפליקציה', download: 'עמוד ההורדה' }, 'var(--accent)') + '</div>' +
-        '<div class="card wide"><h2>שרת ההתראות והסנכרון</h2><div class="mini">' +
-          '<div><b>' + num(sv.pushDevices) + '</b><span>מכשירים עם התראות מהשרת (' + num(sv.pushDevicesActive30) + ' פעילים)</span></div>' +
-          '<div><b>' + num(sv.syncGroups) + '</b><span>משתמשים עם סנכרון בין מכשירים (' + num(sv.syncGroupsActive30) + ' פעילים)</span></div>' +
-          '<div><b>' + num(sv.pushSent.d30) + '</b><span>התראות שנשלחו ב-30 יום (' + num(sv.pushSent.today) + ' היום)</span></div>' +
-        '</div></div>' +
-        '<div class="card wide"><h2>מה נספר ומה לא</h2><ul class="notes">' +
-          '<li>"נכנסו" סופר מכשירים, לא אנשים. מי שנכנס מהטלפון וגם מהמחשב נספר פעמיים. מי שמחק את נתוני הדפדפן נספר מחדש.</li>' +
-          '<li>"הורדות" הן לחיצות על כפתור ההורדה בעמוד ההורדה. לא כל מי שהוריד גם התקין.</li>' +
-          '<li>"התקנות" נספרות כשהאפליקציה המותקנת (אנדרואיד, Windows או מסך הבית) נפתחת בפעם הראשונה. מי שהתקין לפני שהספירה התחילה ייספר כשיפתח אותה שוב.</li>' +
-          '<li>אפליקציית האנדרואיד נספרת רק אחרי שמעדכנים אותה לגרסה החדשה. חוסמי פרסומות יכולים להסתיר חלק מהכניסות.</li>' +
-          '<li>לא נשמר שום תוכן של תזכורות, שם, טלפון או כתובת IP. רק סוג המכשיר, המערכת, הדפדפן והמדינה.</li>' +
-        '</ul></div>' +
-      '</div>' +
-      '<div class="card" style="margin-top:12px"><h2>המכשירים שלי</h2>' +
-        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="me"' + (self.TZTrack && TZTrack.excluded() ? ' checked' : '') + '> אני המנהל: לא לספור את הדפדפן הזה ואת המכשירים המחוברים אליו בסנכרון</label>' +
-        '<p class="empty" id="grp" style="margin:8px 0 0"></p>' +
-        '<p class="empty" style="margin:8px 0 0">' + num(d.excluded || 0) + ' מכשירים מזוהים כמכשירי מנהל ולא נספרים. ' +
-        'אחרי שסימנת את כל המכשירים שלך אפשר לאפס את הספירה, כדי שהכניסות שלך מלפני כן לא יופיעו.</p>' +
-        '<div style="margin-top:10px"><button class="btn" id="reset">איפוס הספירה</button></div></div>' +
-      '<div class="foot"><button class="btn" id="chpw">שינוי שם משתמש וסיסמה</button><button class="btn" id="out">יציאה</button></div>';
+    var me = self.TZTrack && TZTrack.excluded();
 
-    document.getElementById('seg').onclick = function (e) { var r = e.target.getAttribute('data-r'); if (r) { range = r; render(); } };
+    // מקורות
+    var srcTotal = d.sources.reduce(function (a, r) { return a + r.all; }, 0);
+    var srcMax = d.sources.reduce(function (a, r) { return Math.max(a, r.all); }, 0);
+    var srcRows = d.sources.map(function (r) {
+      return '<tr><td class="src-name">' + esc(srcName(r.src)) + '</td><td class="num">' + num(r.today) + '</td><td class="num">' + num(r.d30) + '</td>' +
+        '<td><span class="bar big"><i><b style="width:' + (srcMax ? (r.all * 100 / srcMax).toFixed(1) : 0) + '%"></b></i>' + num(r.all) + '</span></td>' +
+        '<td class="num">' + (srcTotal ? Math.round(r.all * 100 / srcTotal) : 0) + '%</td></tr>';
+    }).join('');
+
+    // 30 יום
+    var vMax = d.days.reduce(function (a, r) { return Math.max(a, r.visitors); }, 0);
+    var dayRows = d.days.map(function (r) {
+      return '<tr' + (r.day === d.today ? ' class="today"' : '') + '><td>' + dmy(r.day) + '</td><td>' + bar(r.visitors, vMax) + '</td>' +
+        '<td class="num' + (r.fresh >= 4 ? ' hot' : '') + '">' + num(r.fresh) + '</td><td class="num">' + num(r.opens) + '</td><td class="num">' + num(r.icon) + '</td>' +
+        '<td class="num">' + num(r.installs) + '</td><td class="num">' + num(r.registered) + '</td></tr>';
+    }).join('');
+
+    root.innerHTML =
+      '<header><img src="../logo.png" alt=""><div class="grow"><h1>תזכורות - נתוני שימוש</h1>' +
+        '<div class="meta">' + (d.since ? 'נתונים מ-' + dmy(d.since) + ' ועד היום' : 'הספירה מתחילה עכשיו') + ' · עודכן ' + upd + '</div></div>' +
+        '<button class="btn" id="refresh">רענון</button></header>' +
+      (me ? '<div class="note ok">✓ המכשיר הזה מזוהה כמכשיר מנהל: הכניסות שלך ממנו לאפליקציה לא נספרות.</div>'
+          : '<div class="note warn">המכשיר הזה נספר בנתונים.<button class="btn" id="me">לא לספור אותו</button></div>') +
+      '<div class="kpis">' +
+        kpi(T.visitors, 'מבקרים (מכשירים)', 'מכשירים שונים שפתחו את האפליקציה') +
+        kpi(T.installs, 'התקנות', 'התקינו, או פתחו מהאייקון במסך הבית') +
+        kpi(T.registered, 'נרשמו', 'התחברו עם חשבון Google') +
+        kpi(T.opens, 'פתיחות', 'סך כל הכניסות לאפליקציה') +
+      '</div>' +
+      '<h2>היום</h2><div class="kpis">' +
+        kpi(D.visitors, 'מבקרים היום') + kpi(D.fresh, 'מבקרים חדשים') + kpi(D.installs, 'התקנות חדשות') + kpi(D.opens, 'פתיחות') +
+      '</div>' +
+      '<h2>מאיפה הגיעו מבקרים חדשים</h2><div class="tbl">' +
+        (srcRows ? '<table><thead><tr><th>מקור</th><th class="num">היום</th><th class="num">30 יום</th><th>מההתחלה</th><th class="num">אחוז</th></tr></thead><tbody>' + srcRows + '</tbody></table>'
+                 : '<div class="empty">עוד אין נתונים.</div>') + '</div>' +
+      '<h2>30 הימים האחרונים</h2><div class="tbl"><table><thead><tr><th>תאריך</th><th>מבקרים</th><th class="num">חדשים</th><th class="num">פתיחות</th><th class="num">מהאייקון</th><th class="num">התקנות</th><th class="num">נרשמו</th></tr></thead><tbody>' +
+        dayRows + '</tbody></table></div>' +
+      '<p class="how"><b>איך סופרים:</b> כל מכשיר מקבל מזהה אקראי ואנונימי. לא נשמרים שמות, כתובות IP, תוכן תזכורות או פרטים אישיים. ' +
+        '"מבקרים" סופר מכשירים, לא אנשים: מי שנכנס מהטלפון וגם מהמחשב נספר פעמיים, ומי שמחק את נתוני הדפדפן נספר כמבקר חדש. ' +
+        '"התקנות" כולל את אפליקציית האנדרואיד, תוכנת Windows ומי שהוסיף את האפליקציה למסך הבית, ונספר בפעם הראשונה שהיא נפתחת. ' +
+        '"מהאייקון" הן פתיחות מתוך אפליקציה מותקנת ולא מהדפדפן. "נרשמו" הם חשבונות Google שהתחברו לסנכרון. ' +
+        '"מקור" נקבע בכניסה הראשונה של כל מכשיר: לפי קישור מתויג (?src=שם), לפי האתר שממנו לחצו, ואם אין אף אחד מהם, קישור ישיר. ' +
+        'המכשירים שלך (וכל מה שמחובר אליהם בסנכרון) לא נספרים.</p>' +
+      '<div class="foot"><a id="chpw">שינוי שם משתמש וסיסמה</a><a id="out">יציאה</a></div>';
+
     document.getElementById('refresh').onclick = function () { this.disabled = true; load(); };
     document.getElementById('out').onclick = function () { pw = ''; remember(false); data = null; login('', false); };
     document.getElementById('chpw').onclick = changePw;
-    document.getElementById('me').onchange = function () {
+    var meBtn = document.getElementById('me');
+    if (meBtn) meBtn.onclick = function () {
       if (!self.TZTrack) return;
-      TZTrack.setExcluded(this.checked);
-      markGroup(this.checked);
-      try { localStorage.setItem('tz-notrack-auto', this.checked ? 'on' : 'off'); } catch (e) {}
+      TZTrack.setExcluded(true);
+      markGroup(true);
+      try { localStorage.setItem('tz-notrack-auto', 'on'); } catch (e) {}
       setTimeout(load, 600);
     };
-    document.getElementById('reset').onclick = function () {
-      if (!confirm('לאפס את כל הספירה (כניסות, הורדות, התקנות ומכשירים)? אי אפשר לבטל את זה.')) return;
-      post('stats/reset', { pw: pw, user: user }).then(function (j) { if (j.ok) { data = j.data; render(); } else alert('האיפוס נכשל.'); });
-    };
-    github();
   }
 
   function changePw() {
@@ -298,28 +282,6 @@
       if (j.ok) { pw = n; user = nu; var rem = false; try { rem = !!localStorage.getItem('tz-stats-login'); } catch (e) {} remember(rem); alert('שם המשתמש והסיסמה עודכנו ✓'); }
       else alert(j.error === 'env' ? 'הסיסמה מוגדרת בהגדרות השרת ב-Cloudflare, ושם משנים אותה.' : 'לא הצלחתי לשנות את הסיסמה.');
     });
-  }
-
-  // מספר ההורדות שגיטהאב סופר (מתאפס בכל פעם שעולה גרסה חדשה של הקובץ)
-  var ghCache = null;
-  function github() {
-    var box = document.getElementById('gh');
-    var show = function (list) {
-      if (!list || !list.length || !box) return;
-      box.innerHTML = '<div class="empty" style="margin-top:12px">לפי גיטהאב, מאז הגרסה האחרונה: ' + list.map(function (a) {
-        return esc(a.name) + ' ' + num(a.n) + ' (מ-' + a.at + ')';
-      }).join(' · ') + '</div>';
-    };
-    if (ghCache) return show(ghCache);
-    fetch('https://api.github.com/repos/sofer770/Rappels/releases').then(function (r) { return r.ok ? r.json() : []; }).then(function (rel) {
-      var out = [];
-      (rel || []).forEach(function (r) {
-        (r.assets || []).forEach(function (a) {
-          if (/\.(apk|exe)$/i.test(a.name)) out.push({ name: /\.apk$/i.test(a.name) ? 'אנדרואיד' : 'Windows', n: a.download_count, at: new Date(a.updated_at || a.created_at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) });
-        });
-      });
-      ghCache = out; show(out);
-    }).catch(function () {});
   }
 
   if (pw) load(); else post('stats', {}).then(function (j) { login('', !!j.setup); }).catch(function () { login('אין חיבור לשרת. נסה שוב.', false); });

@@ -16,6 +16,15 @@
     var dev = ipad || /tablet/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) ? 'tablet' : /mobi|iphone|ipod/i.test(ua) ? 'phone' : 'computer';
     var page = /\/app(\/|$)/.test(location.pathname) ? 'download' : /\/stats(\/|$)/.test(location.pathname) ? 'stats' : 'app';
 
+    // מאיפה הגיע: קישור מתויג (?src=), האתר שממנו לחצו, או קישור ישיר (וואטסאפ, הודעה, מועדפים)
+    var src = native ? 'app-android' : g.TZDesktop ? 'app-windows' : 'direct';
+    try {
+      var tag = (new URLSearchParams(location.search).get('src') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30);
+      var rh = document.referrer ? new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, '') : '';
+      if (tag) src = 'tag:' + tag;
+      else if (rh && rh !== location.hostname.toLowerCase().replace(/^www\./, '') && /^[a-z0-9.-]{1,80}$/.test(rh)) src = 'ref:' + rh;
+    } catch (e) {}
+
     var vid = null;
     try {
       vid = localStorage.getItem('tz-vid');
@@ -30,7 +39,7 @@
     function send(ev, x) {
       if (excluded() && ev !== 'optout') return;
       try {
-        var body = JSON.stringify({ ev: ev, page: page, kind: kind, os: os, br: br, dev: dev, x: x || '', vid: vid });
+        var body = JSON.stringify({ ev: ev, page: page, kind: kind, os: os, br: br, dev: dev, x: x || '', vid: vid, src: src });
         // text/plain כדי שהבקשה תצא בלי בדיקה מקדימה (preflight) גם לשרת בכתובת אחרת
         var blob = new Blob([body], { type: 'text/plain' });
         if (!(navigator.sendBeacon && navigator.sendBeacon(api, blob))) {
