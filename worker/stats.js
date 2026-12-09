@@ -21,7 +21,16 @@ export function initStats(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS st_uday (day TEXT, vid TEXT, PRIMARY KEY (day, vid))`);
   // מכשירים שלא נספרים (המכשירים של בעל האפליקציה)
   sql.exec(`CREATE TABLE IF NOT EXISTS st_excl (vid TEXT PRIMARY KEY, at INTEGER)`);
+  // מקור ההגעה (נקבע בכניסה הראשונה) ויום הכניסה הראשונה
+  try { sql.exec('ALTER TABLE st_vis ADD COLUMN src TEXT'); } catch (e) {}
+  try { sql.exec('ALTER TABLE st_vis ADD COLUMN fday TEXT'); } catch (e) {}
+  for (const r of sql.exec('SELECT vid, first FROM st_vis WHERE fday IS NULL').toArray()) {
+    sql.exec('UPDATE st_vis SET fday = ? WHERE vid = ?', dayOf(r.first), r.vid);
+  }
 }
+
+// מקור: direct / app-android / app-windows / ref:<אתר> / tag:<תווית מקישור ?src=>
+const SRC_RE = /^(direct|app-android|app-windows|ref:[a-z0-9.-]{1,80}|tag:[a-z0-9_-]{1,30})$/;
 
 // איפוס הספירה (כניסות, הורדות, התקנות). המכשירים שסומנו "לא לספור" נשארים מסומנים.
 export function resetStats(sql) {
@@ -43,6 +52,7 @@ export function hit(sql, b, country) {
   const cc = /^[A-Z]{2}$/.test(country || '') ? country : '';
   const now = Date.now(), day = dayOf(now);
   const vid = VID_RE.test(b.vid || '') ? b.vid : null;
+  const src = SRC_RE.test(b.src || '') ? b.src : '';
   if (ev === 'optout' || ev === 'optin') {
     if (!vid) return false;
     if (ev === 'optin') { sql.exec('DELETE FROM st_excl WHERE vid = ?', vid); return true; }
@@ -61,8 +71,8 @@ export function hit(sql, b, country) {
       sql.exec('UPDATE st_vis SET installed = ? WHERE vid = ?', have.join(','), vid);
     }
     if (!cur.length) {
-      sql.exec('INSERT INTO st_vis (vid, first, last, os, kind, br, dev, country, installed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        vid, now, now, os, kind, br, dev, cc, ev === 'install' ? x : '');
+      sql.exec('INSERT INTO st_vis (vid, first, last, os, kind, br, dev, country, installed, src, fday) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        vid, now, now, os, kind, br, dev, cc, ev === 'install' ? x : '', src, day);
     } else {
       sql.exec('UPDATE st_vis SET last = ?, os = ?, kind = ?, br = ?, dev = ?, country = CASE WHEN ? = \'\' THEN country ELSE ? END WHERE vid = ?',
         now, os, kind, br, dev, cc, cc, vid);
@@ -125,53 +135,52 @@ export function report(sql) {
   const now = Date.now();
   const today = dayOf(now);
   const back = (d) => dayOf(now - d * 86400000);
-  const d7 = back(6), d30 = back(29);
+  const d30 = back(29);
   const one = (q, ...a) => sql.exec(q, ...a).one();
   const all = (q, ...a) => sql.exec(q, ...a).toArray();
-  const sum = (ev, from) => one(`SELECT COALESCE(SUM(n), 0) AS n FROM st_count WHERE ev = ? AND day >= ?`, ev, from || '0000').n;
-  const uniq = (from) => one('SELECT COUNT(DISTINCT vid) AS n FROM st_uday WHERE day >= ?', from).n;
   const group = (q, ...a) => Object.fromEntries(all(q, ...a).map((r) => [r.k || '', r.n]));
-
-  // סדרה יומית ל-30 יום אחרונים
-  const days = [];
-  for (let i = 29; i >= 0; i--) days.push(back(i));
-  const byDay = (ev) => group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = ? AND day >= ? GROUP BY day`, ev, d30);
-  const vDay = group('SELECT day AS k, COUNT(*) AS n FROM st_uday WHERE day >= ? GROUP BY day', d30);
-  const vw = byDay('visit'), dl = byDay('download'), ins = byDay('install'), pu = byDay('push');
+  const sum = (ev, from) => one(`SELECT COALESCE(SUM(n), 0) AS n FROM st_count WHERE ev = ? AND day >= ?`, ev, from || '0000').n;
+  // נרשמו = חשבונות Google, בלי החשבון של המנהל
+  const ACC = `FROM accounts a LEFT JOIN groups g ON g.gid = a.gid WHERE COALESCE(g.notrack, 0) = 0`;
 
   const first = one('SELECT MIN(day) AS d FROM st_count').d;
+  const vDay = group('SELECT day AS k, COUNT(*) AS n FROM st_uday WHERE day >= ? GROUP BY day', d30);
+  const nDay = group('SELECT fday AS k, COUNT(*) AS n FROM st_vis WHERE fday >= ? GROUP BY fday', d30);
+  const oDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'visit' AND day >= ? GROUP BY day`, d30);
+  const iconDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'visit' AND kind <> 'web' AND day >= ? GROUP BY day`, d30);
+  const insDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'install' AND day >= ? GROUP BY day`, d30);
+  const accRows = all(`SELECT a.created AS t ${ACC} AND a.created >= ?`, now - 31 * 86400000);
+  const regDay = {};
+  for (const r of accRows) { const d = dayOf(r.t); regDay[d] = (regDay[d] || 0) + 1; }
+
+  const days = [];
+  for (let i = 0; i < 30; i++) {
+    const d = back(i);
+    const row = { day: d, visitors: vDay[d] || 0, fresh: nDay[d] || 0, opens: oDay[d] || 0, icon: iconDay[d] || 0, installs: insDay[d] || 0, registered: regDay[d] || 0 };
+    if (d === today || row.visitors || row.opens || row.installs || row.registered) days.push(row);
+  }
+
+  const sources = all(`SELECT COALESCE(NULLIF(src, ''), '?') AS k, COUNT(*) AS n,
+      SUM(CASE WHEN fday = ? THEN 1 ELSE 0 END) AS today, SUM(CASE WHEN fday >= ? THEN 1 ELSE 0 END) AS d30
+    FROM st_vis GROUP BY k ORDER BY n DESC`, today, d30);
+
   return {
     now, today, since: first,
-    visitors: { today: uniq(today), d7: uniq(d7), d30: uniq(d30), all: one('SELECT COUNT(*) AS n FROM st_vis').n },
-    views: { today: sum('visit', today), d7: sum('visit', d7), d30: sum('visit', d30), all: sum('visit') },
-    downloads: {
-      today: sum('download', today), d7: sum('download', d7), d30: sum('download', d30), all: sum('download'),
-      byTarget: group(`SELECT x AS k, SUM(n) AS n FROM st_count WHERE ev = 'download' GROUP BY x`)
+    totals: {
+      visitors: one('SELECT COUNT(*) AS n FROM st_vis').n,
+      installs: one(`SELECT COUNT(*) AS n FROM st_vis WHERE installed IS NOT NULL AND installed <> ''`).n,
+      registered: one(`SELECT COUNT(*) AS n ${ACC}`).n,
+      opens: sum('visit')
     },
-    installs: {
-      today: sum('install', today), d7: sum('install', d7), d30: sum('install', d30), all: sum('install'),
-      byKind: group(`SELECT x AS k, SUM(n) AS n FROM st_count WHERE ev = 'install' GROUP BY x`)
+    todayRow: {
+      visitors: one('SELECT COUNT(*) AS n FROM st_uday WHERE day = ?', today).n,
+      fresh: nDay[today] || 0,
+      installs: sum('install', today),
+      opens: sum('visit', today)
     },
-    pages: group(`SELECT x AS k, SUM(n) AS n FROM st_count WHERE ev = 'visit' GROUP BY x`),
-    // פילוח המכשירים (כל מכשיר נספר פעם אחת, לפי הפעם האחרונה שנכנס)
-    devices: {
-      os: group('SELECT os AS k, COUNT(*) AS n FROM st_vis GROUP BY os'),
-      dev: group('SELECT dev AS k, COUNT(*) AS n FROM st_vis GROUP BY dev'),
-      kind: group('SELECT kind AS k, COUNT(*) AS n FROM st_vis GROUP BY kind'),
-      br: group('SELECT br AS k, COUNT(*) AS n FROM st_vis GROUP BY br'),
-      country: group('SELECT country AS k, COUNT(*) AS n FROM st_vis GROUP BY country'),
-      active30: group('SELECT kind AS k, COUNT(*) AS n FROM st_vis WHERE last >= ? GROUP BY kind', now - 30 * 86400000)
-    },
-    series: days.map((d) => ({ day: d, visitors: vDay[d] || 0, views: vw[d] || 0, downloads: dl[d] || 0, installs: ins[d] || 0, push: pu[d] || 0 })),
-    excluded: one('SELECT COUNT(*) AS n FROM st_excl').n,
-    server: {
-      pushDevices: one('SELECT COUNT(*) AS n FROM devices WHERE sub IS NOT NULL').n,
-      pushDevicesActive30: one('SELECT COUNT(*) AS n FROM devices WHERE sub IS NOT NULL AND seen >= ?', now - 30 * 86400000).n,
-      syncGroups: one('SELECT COUNT(*) AS n FROM groups').n,
-      syncGroupsActive30: one('SELECT COUNT(*) AS n FROM groups WHERE seen >= ?', now - 30 * 86400000).n,
-      pushSent: { today: sum('push', today), d30: sum('push', d30), all: sum('push') },
-      pendingJobs: one('SELECT COUNT(*) AS n FROM jobs').n
-    }
+    sources: sources.map((r) => ({ src: r.k, all: r.n, today: r.today, d30: r.d30 })),
+    days,
+    excluded: one('SELECT COUNT(*) AS n FROM st_excl').n
   };
 }
 
