@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>תזכורות לאנדרואיד</title>
-<meta name="description" content="אפליקציית תזכורות בעברית לאנדרואיד: תזכורות חוזרות, ימי הולדת, נודניק וצלילים לבחירה. בלי פרסומות.">
+<title>תזכורות - התקנה בפלאפון ובמחשב</title>
+<meta name="description" content="אפליקציית תזכורות בעברית לאנדרואיד, אייפון ומחשב: תזכורות חוזרות, ימי הולדת, נודניק וצלילים לבחירה. בלי פרסומות.">
 <meta property="og:title" content="תזכורות - אפליקציה לאנדרואיד">
 <meta property="og:description" content="תזכורות שקופצות בזמן, גם בלי אינטרנט. תזכורות חוזרות, ימי הולדת, נודניק וצלילים לבחירה. בלי פרסומות.">
 <meta property="og:image" content="https://tz.el-habriut.co.il/logo.png">
@@ -37,19 +37,58 @@
   .alt a { color: var(--accent); }
   a.tel { white-space: nowrap; direction: ltr; unicode-bidi: isolate; display: inline-block; color: var(--accent); }
   .credit { text-align: center; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.7; }
-  html:not(.ios) .only-ios, html.ios .only-android { display: none; }
-  html:not(.win) .only-win, html.win .hero .only-android, html.win .card.only-android { display: none; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pick button { font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; border-radius: 18px; border: 3px solid transparent; background: linear-gradient(135deg, #14b8a6, #0d9488); color: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 6px 18px rgba(13, 148, 136, .35); min-height: 120px; }
+  .pick button .ic { font-size: 34px; line-height: 1; }
+  .pick button small { font-size: 13px; font-weight: 400; color: #e6fffb; }
+  .pick button .rec { display: none; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.22); border-radius: 99px; padding: 1px 8px; margin-top: 2px; }
+  .pick button.mine .rec { display: block; }
+  .pick button[aria-pressed="true"] { border-color: #fbbf24; background: linear-gradient(135deg, var(--accent), #6d28d9); box-shadow: 0 8px 24px rgba(79, 70, 229, .45); }
+  .pick button[aria-pressed="true"] small { color: #e0e7ff; }
+  .pick button:active { transform: scale(.97); }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--line); margin: 16px 0 4px; }
+  .tabs button { font: inherit; cursor: pointer; border: 0; border-radius: 11px; padding: 10px; background: transparent; color: var(--text); font-size: 16px; font-weight: 600; }
+  .tabs button[aria-pressed="true"] { background: var(--card); color: var(--accent); font-weight: 800; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .sec { margin-top: 16px; }
+  .sec .card:first-of-type { margin-top: 12px; }
+  .warn { background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  @media (prefers-color-scheme: dark) { .warn { background: #2a1a0e; border-color: #7c2d12; color: #fed7aa; } }
+  details.how { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-top: 12px; overflow: hidden; }
+  details.how summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; font-weight: 800; font-size: 17px; color: var(--accent); }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after { content: ''; width: 10px; height: 10px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform .2s; margin-inline-end: 4px; }
+  details.how[open] summary::after { transform: rotate(-135deg); }
+  details.how > ol, details.how > p { margin: 0 18px 16px; }
+  details.how > ol { padding-inline-start: 22px; margin-inline-start: 18px; }
+  .sec .card { padding: 14px; }
+  [hidden] { display: none !important; }
 </style>
 <script>
-  // באייפון מציגים הוראות התקנה לאייפון במקום קובץ האנדרואיד
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios');
-  // במחשב Windows מציגים קודם את התוכנה למחשב
-  else if (/Windows/i.test(navigator.userAgent)) document.documentElement.classList.add('win');
-  document.addEventListener('click', function (e) {
-    if (e.target.id === 'show-ios') { e.preventDefault(); document.documentElement.classList.add('ios'); scrollTo(0, 0); }
-    if (e.target.id === 'show-android') { e.preventDefault(); document.documentElement.classList.remove('ios', 'win'); scrollTo(0, 0); }
-    if (e.target.id === 'show-win') { e.preventDefault(); document.documentElement.classList.remove('ios'); document.documentElement.classList.add('win'); scrollTo(0, 0); }
-  });
+  // זיהוי מכשיר: פותחים מראש את ההסבר המתאים ומסמנים "מומלץ" על הכפתור
+  (function () {
+    var ua = navigator.userAgent;
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var android = /android/i.test(ua);
+    var phone = ios || android || /mobile/i.test(ua);
+    var os = ios ? 'ios' : 'android';
+    function q(s) { return document.querySelectorAll(s); }
+    function show(dev, sub) {
+      q('[data-dev]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.dev === dev); });
+      document.getElementById('sec-phone').hidden = dev !== 'phone';
+      document.getElementById('sec-pc').hidden = dev !== 'pc';
+      if (sub) os = sub;
+      q('[data-os]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.os === os); });
+      document.getElementById('os-android').hidden = os !== 'android';
+      document.getElementById('os-ios').hidden = os !== 'ios';
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelector('[data-dev="' + (phone ? 'phone' : 'pc') + '"]').classList.add('mine');
+      document.querySelector('[data-os="' + os + '"]').classList.add('mine');
+      show(phone ? 'phone' : 'pc');
+      q('[data-dev]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.dev); }); });
+      q('[data-os]').forEach(function (b) { b.addEventListener('click', function () { show('phone', b.dataset.os); }); });
+    });
+  })();
 </script>
 </head>
 <body>
@@ -58,51 +97,69 @@
     <img src="../logo.png" alt="">
     <h1>תזכורות</h1>
     <p class="sub">תזכורות שקופצות בזמן, גם בלי אינטרנט. בלי פרסומות.</p>
-    <div class="only-android">
-      <a class="dl" href="https://github.com/sofer770/Rappels/releases/download/android/tizkorot.apk">⬇ הורדה לאנדרואיד</a>
-      <p class="note">קובץ התקנה (APK) · כ-8 MB</p>
+    <div class="pick" role="group" aria-label="איפה להתקין">
+      <button type="button" data-dev="phone"><span class="ic">📱</span>התקנה בפלאפון<small>אנדרואיד או אייפון</small><span class="rec">✓ מתאים למכשיר הזה</span></button>
+      <button type="button" data-dev="pc"><span class="ic">💻</span>התקנה במחשב<small>Windows</small><span class="rec">✓ מתאים למכשיר הזה</span></button>
     </div>
-    <div class="only-win">
+  </div>
+
+  <section class="sec" id="sec-phone" hidden>
+    <div class="tabs" role="group" aria-label="סוג הטלפון">
+      <button type="button" data-os="android">🤖 אנדרואיד</button>
+      <button type="button" data-os="ios">🍎 אייפון</button>
+    </div>
+
+    <div id="os-android">
+      <div class="card">
+        <a class="dl" href="https://github.com/sofer770/Rappels/releases/download/android/tizkorot.apk">⬇ הורדה לאנדרואיד</a>
+        <p class="note">אפליקציה אמיתית (APK) · כ-8 MB · התזכורות קופצות גם כשהאפליקציה סגורה וגם בלי אינטרנט</p>
+      </div>
+      <details class="how">
+        <summary>איך מתקינים? הסבר קצר</summary>
+        <ol>
+          <li>לוחצים על <b>הורדה לאנדרואיד</b> ופותחים את הקובץ שירד.</li>
+          <li>אם מופיע "התקנה ממקורות לא ידועים", מאשרים וחוזרים אחורה.</li>
+          <li>לוחצים <b>התקנה</b>. אם מופיעה אזהרה של Play Protect: "פרטים נוספים" ← "התקנה בכל זאת". האזהרה מופיעה כי האפליקציה לא מהחנות. את האפליקציה פיתח <b>יאיר גלעדי</b>, ולשאלות אפשר לפנות אליו: <a class="tel" href="tel:0542135831">054-2135831</a>.</li>
+          <li>פותחים את <b>תזכורות</b> ומאשרים התראות ושעונים מעוררים.</li>
+          <li>בטלפון של <b>שיאומי, רדמי או POCO</b>: בהגדרות האפליקציה לוחצים <b>הפעלה אוטומטית</b> ומדליקים את תזכורות, ובחיסכון בסוללה בוחרים <b>ללא הגבלות</b>. בלי זה שיאומי עוצרת את התזכורות כשסוגרים את האפליקציה.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div id="os-ios" hidden>
+      <div class="card">
+        <a class="dl" href="../">🍎 פתיחה באייפון</a>
+        <p class="note">באייפון אין קובץ להורדה: מוסיפים את האפליקציה למסך הבית ישר מ-Safari</p>
+      </div>
+      <details class="how">
+        <summary>איך מתקינים? הסבר קצר</summary>
+        <ol>
+          <li>פותחים את הדף הזה ב-<b>Safari</b> (לא בדפדפן אחר) ולוחצים <b>פתיחה באייפון</b>.</li>
+          <li>לוחצים על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה) ← <b>הוספה למסך הבית</b> ← <b>הוספה</b>.</li>
+          <li>פותחים את <b>תזכורות</b> מהאייקון החדש במסך הבית (לא מ-Safari).</li>
+          <li>בהגדרות האפליקציה לוחצים <b>הפעלת התראות</b> ומאשרים.</li>
+        </ol>
+        <p class="warn">חשוב לדעת: באייפון זו לא אפליקציה מהחנות. צריך iOS 16.4 ומעלה. כשהאפליקציה סגורה, התזכורת מגיעה כהתראה רגילה של האייפון (באנר עם צליל ההתראה של האייפון), רק כשיש אינטרנט, ולפעמים באיחור קטן. החלון הגדול והצלילים לבחירה מופיעים רק כשהאפליקציה פתוחה.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-pc" hidden>
+    <div class="card">
       <a class="dl" href="https://github.com/sofer770/Rappels/releases/download/windows/tizkorot-setup.exe">⬇ הורדה למחשב Windows</a>
       <p class="note">תוכנה שרצה ברקע ומקפיצה חלון גדול בזמן, גם כשהכל סגור</p>
     </div>
-    <div class="only-ios">
-      <a class="dl" href="../">🍎 פתיחה באייפון</a>
-      <p class="note">באייפון מתקינים ישר מ-Safari, בלי חנות</p>
-    </div>
-  </div>
-
-  <div class="card only-ios">
-    <h2>התקנה באייפון</h2>
-    <ol>
-      <li>פותחים את הדף הזה ב-<b>Safari</b> (לא בדפדפן אחר) ולוחצים <b>פתיחה באייפון</b>.</li>
-      <li>לוחצים על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה) ← <b>הוספה למסך הבית</b> ← <b>הוספה</b>.</li>
-      <li>פותחים את <b>תזכורות</b> מהאייקון החדש במסך הבית.</li>
-      <li>בהגדרות האפליקציה לוחצים <b>הפעלת התראות</b> ומאשרים.</li>
-    </ol>
-    <p class="note" style="text-align:start">צריך iOS 16.4 ומעלה. התזכורות מגיעות כהתראה רגילה של האייפון, גם כשהאפליקציה סגורה (נדרש אינטרנט).</p>
-  </div>
-
-  <div class="card only-android">
-    <h2>איך מתקינים</h2>
-    <ol>
-      <li>לוחצים על <b>הורדה לאנדרואיד</b> ופותחים את הקובץ שירד.</li>
-      <li>אם מופיע "התקנה ממקורות לא ידועים", מאשרים וחוזרים אחורה.</li>
-      <li>לוחצים <b>התקנה</b>. אם מופיעה אזהרה של Play Protect: "פרטים נוספים" ← "התקנה בכל זאת". האזהרה מופיעה כי האפליקציה לא מהחנות. את האפליקציה פיתח <b>יאיר גלעדי</b>, ולשאלות אפשר לפנות אליו: <a class="tel" href="tel:0542135831">054-2135831</a>.</li>
-      <li>פותחים את <b>תזכורות</b> ומאשרים התראות ושעונים מעוררים.</li>
-      <li>בטלפון של <b>שיאומי, רדמי או POCO</b>: בהגדרות האפליקציה לוחצים <b>הפעלה אוטומטית</b> ומדליקים את תזכורות. בלי זה שיאומי עוצרת את התזכורות כשסוגרים את האפליקציה.</li>
-    </ol>
-  </div>
-
-  <div class="card only-win">
-    <h2>התקנה במחשב Windows</h2>
-    <ol>
-      <li>לוחצים על <b>הורדה למחשב Windows</b> ופותחים את הקובץ שירד.</li>
-      <li>אם מופיע חלון כחול "Windows הגן על המחשב שלך": לוחצים <b>מידע נוסף</b> ← <b>הפעל בכל זאת</b>. האזהרה מופיעה כי התוכנה חדשה ועדיין לא מוכרת ל-Microsoft. את התוכנה פיתח <b>יאיר גלעדי</b>, ולשאלות אפשר לפנות אליו: <a class="tel" href="tel:0542135831">054-2135831</a>.</li>
-      <li>התוכנה נפתחת לבד. כדי לראות את התזכורות מהטלפון: בהגדרות ← <b>סנכרון בין מכשירים</b> ← מחברים עם קוד.</li>
-      <li>זהו. גם כשסוגרים את החלון התוכנה ממשיכה לרוץ ברקע (סמל הפעמון ליד השעון), נפתחת לבד עם הדלקת המחשב, ומקפיצה חלון גדול עם צליל בזמן התזכורת.</li>
-    </ol>
-  </div>
+    <details class="how">
+      <summary>איך מתקינים? הסבר קצר</summary>
+      <ol>
+        <li>לוחצים על <b>הורדה למחשב Windows</b> ופותחים את הקובץ שירד.</li>
+        <li>אם מופיע חלון כחול "Windows הגן על המחשב שלך": לוחצים <b>מידע נוסף</b> ← <b>הפעל בכל זאת</b>. האזהרה מופיעה כי התוכנה חדשה ועדיין לא מוכרת ל-Microsoft. את התוכנה פיתח <b>יאיר גלעדי</b>, ולשאלות אפשר לפנות אליו: <a class="tel" href="tel:0542135831">054-2135831</a>.</li>
+        <li>התוכנה נפתחת לבד. כדי לראות את התזכורות מהטלפון: בהגדרות ← <b>סנכרון בין מכשירים</b> ← מתחברים עם אותו חשבון Google כמו בטלפון.</li>
+        <li>זהו. גם כשסוגרים את החלון התוכנה ממשיכה לרוץ ברקע (סמל הפעמון ליד השעון), נפתחת לבד עם הדלקת המחשב, ומקפיצה חלון גדול עם צליל בזמן התזכורת.</li>
+      </ol>
+      <p class="note" style="text-align:start">במק או בלינוקס? אפשר להשתמש ב<a href="../">גרסת האתר</a> בדפדפן.</p>
+    </details>
+  </section>
 
   <div class="card">
     <h2>מה יש באפליקציה</h2>
@@ -116,9 +173,6 @@
     </ul>
   </div>
 
-  <p class="alt only-android">באייפון? <a href="#" id="show-ios">הוראות לאייפון</a> · במחשב? <a href="#" id="show-win">תוכנה ל-Windows</a></p>
-  <p class="alt only-win">בטלפון? <a href="#" id="show-android">הורדת האפליקציה לאנדרואיד</a> · <a href="../">גרסת האתר</a></p>
-  <p class="alt only-ios">באנדרואיד? <a href="#" id="show-android">הורדת האפליקציה לאנדרואיד</a></p>
   <footer class="credit">
     <div>נוצר ע"י <b>יאיר גלעדי</b></div>
     <div>"המרכז לבריאות טבעית"</div>
