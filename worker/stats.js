@@ -24,9 +24,16 @@ export function initStats(sql) {
   // מקור ההגעה (נקבע בכניסה הראשונה) ויום הכניסה הראשונה
   try { sql.exec('ALTER TABLE st_vis ADD COLUMN src TEXT'); } catch (e) {}
   try { sql.exec('ALTER TABLE st_vis ADD COLUMN fday TEXT'); } catch (e) {}
+  // יום ההתקנה הראשונה של המכשיר, כדי שההתקנות לפי יום יספרו מכשירים (כמו הסה"כ) ולא אירועים
+  try { sql.exec('ALTER TABLE st_vis ADD COLUMN iday TEXT'); } catch (e) {}
+  // פתיחות של כל מכשיר בכל יום, כדי שאפשר יהיה להוריד אותן כשמכשיר מסומן "לא לספור"
+  try { sql.exec('ALTER TABLE st_uday ADD COLUMN opens INTEGER DEFAULT 0'); } catch (e) {}
+  try { sql.exec('ALTER TABLE st_uday ADD COLUMN icon INTEGER DEFAULT 0'); } catch (e) {}
   for (const r of sql.exec('SELECT vid, first FROM st_vis WHERE fday IS NULL').toArray()) {
     sql.exec('UPDATE st_vis SET fday = ? WHERE vid = ?', dayOf(r.first), r.vid);
   }
+  // מכשירים שהותקנו לפני שנשמר יום ההתקנה: היום הקרוב ביותר שידוע הוא יום הכניסה הראשונה
+  sql.exec(`UPDATE st_vis SET iday = fday WHERE iday IS NULL AND installed IS NOT NULL AND installed <> ''`);
 }
 
 // מקור: direct / app-android / app-windows / ref:<אתר> / tag:<תווית מקישור ?src=>
@@ -40,8 +47,11 @@ export function resetStats(sql) {
 }
 
 export function bump(sql, ev, os = '', kind = '', x = '', n = 1, t = Date.now()) {
+  bumpDay(sql, dayOf(t), ev, os, kind, x, n);
+}
+function bumpDay(sql, day, ev, os, kind, x, n) {
   sql.exec(`INSERT INTO st_count (day, ev, os, kind, x, n) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (day, ev, os, kind, x) DO UPDATE SET n = n + excluded.n`, dayOf(t), ev, os, kind, x, n);
+            ON CONFLICT (day, ev, os, kind, x) DO UPDATE SET n = n + excluded.n`, day, ev, os, kind, x, n);
 }
 
 export function hit(sql, b, country) {
@@ -57,6 +67,12 @@ export function hit(sql, b, country) {
     if (!vid) return false;
     if (ev === 'optin') { sql.exec('DELETE FROM st_excl WHERE vid = ?', vid); return true; }
     sql.exec('INSERT OR REPLACE INTO st_excl (vid, at) VALUES (?, ?)', vid, now);
+    // מורידים מהספירה היומית את הפתיחות שהמכשיר הזה כבר נספר בהן
+    for (const u of sql.exec('SELECT day, opens, icon FROM st_uday WHERE vid = ?', vid).toArray()) {
+      const icon = u.icon || 0, web = (u.opens || 0) - icon;
+      if (web > 0) bumpDay(sql, u.day, 'visit', '', 'web', 'excl', -web);
+      if (icon > 0) bumpDay(sql, u.day, 'visit', '', 'pwa', 'excl', -icon);
+    }
     sql.exec('DELETE FROM st_vis WHERE vid = ?', vid);
     sql.exec('DELETE FROM st_uday WHERE vid = ?', vid);
     return true;
@@ -68,16 +84,17 @@ export function hit(sql, b, country) {
       const have = (cur[0].installed || '').split(',').filter(Boolean);
       if (have.includes(x)) return true; // התקנה כבר נספרה למכשיר הזה
       have.push(x);
-      sql.exec('UPDATE st_vis SET installed = ? WHERE vid = ?', have.join(','), vid);
+      sql.exec('UPDATE st_vis SET installed = ?, iday = COALESCE(iday, ?) WHERE vid = ?', have.join(','), day, vid);
     }
     if (!cur.length) {
-      sql.exec('INSERT INTO st_vis (vid, first, last, os, kind, br, dev, country, installed, src, fday) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        vid, now, now, os, kind, br, dev, cc, ev === 'install' ? x : '', src, day);
+      sql.exec('INSERT INTO st_vis (vid, first, last, os, kind, br, dev, country, installed, src, fday, iday) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        vid, now, now, os, kind, br, dev, cc, ev === 'install' ? x : '', src, day, ev === 'install' ? day : null);
     } else {
       sql.exec('UPDATE st_vis SET last = ?, os = ?, kind = ?, br = ?, dev = ?, country = CASE WHEN ? = \'\' THEN country ELSE ? END WHERE vid = ?',
         now, os, kind, br, dev, cc, cc, vid);
     }
     sql.exec('INSERT OR IGNORE INTO st_uday (day, vid) VALUES (?, ?)', day, vid);
+    if (ev === 'visit') sql.exec('UPDATE st_uday SET opens = COALESCE(opens, 0) + 1, icon = COALESCE(icon, 0) + ? WHERE day = ? AND vid = ?', kind !== 'web' ? 1 : 0, day, vid);
   }
   bump(sql, ev, os, kind, x);
   return true;
@@ -148,7 +165,8 @@ export function report(sql) {
   const nDay = group('SELECT fday AS k, COUNT(*) AS n FROM st_vis WHERE fday >= ? GROUP BY fday', d30);
   const oDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'visit' AND day >= ? GROUP BY day`, d30);
   const iconDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'visit' AND kind <> 'web' AND day >= ? GROUP BY day`, d30);
-  const insDay = group(`SELECT day AS k, SUM(n) AS n FROM st_count WHERE ev = 'install' AND day >= ? GROUP BY day`, d30);
+  // התקנות = מכשירים (כל מכשיר נספר פעם אחת, ביום ההתקנה הראשונה), בדיוק כמו הכרטיס של הסה"כ
+  const insDay = group(`SELECT iday AS k, COUNT(*) AS n FROM st_vis WHERE iday >= ? AND installed IS NOT NULL AND installed <> '' GROUP BY iday`, d30);
   const accRows = all(`SELECT a.created AS t ${ACC} AND a.created >= ?`, now - 31 * 86400000);
   const regDay = {};
   for (const r of accRows) { const d = dayOf(r.t); regDay[d] = (regDay[d] || 0) + 1; }
@@ -175,7 +193,7 @@ export function report(sql) {
     todayRow: {
       visitors: one('SELECT COUNT(*) AS n FROM st_uday WHERE day = ?', today).n,
       fresh: nDay[today] || 0,
-      installs: sum('install', today),
+      installs: insDay[today] || 0,
       opens: sum('visit', today)
     },
     sources: sources.map((r) => ({ src: r.k, all: r.n, today: r.today, d30: r.d30 })),
